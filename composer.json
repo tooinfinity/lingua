@@ -1,16 +1,16 @@
 {
     "name": "tooinfinity/lingua",
-    "description": "Zero-config localization for Laravel 12 with Inertia.js and React",
+    "description": "Zero-config localization for Laravel 12 and 13 with Inertia.js 2 and 3",
     "keywords": ["laravel", "localization", "i18n", "inertia", "react", "rtl"],
     "license": "MIT",
     "require": {
         "php": "^8.4",
-        "laravel/framework": "^11.0|^12.0"
+        "laravel/framework": "^12.0|^13.0"
     },
     "require-dev": {
-        "inertiajs/inertia-laravel": "^2.0.19",
+        "inertiajs/inertia-laravel": "^2.0.19|^3.0",
         "laravel/pint": "^1.24.0",
-        "orchestra/testbench": "^9.16|^10.9.0",
+        "orchestra/testbench": "^10.9.0|^11.0",
         "pestphp/pest": "^4.1.0",
         "pestphp/pest-plugin-type-coverage": "^4.0.2",
         "phpstan/phpstan": "^2.0 <2.1.34",
