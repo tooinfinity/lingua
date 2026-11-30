@@ -155,9 +155,43 @@ import type {
   LinguaProps,
   LinguaPageProps,
   TranslateFunction, 
+  TranslationValue,
   UseTranslationsReturn,
 } from '@tooinfinity/lingua-react';
 ```
+
+### Typed translation payload
+
+Translation values form a recursive tree: leaves are strings (the values the
+PHP Lingua package emits, which may contain Laravel `:placeholder` syntax) and
+internal nodes are objects grouping related messages.
+
+```tsx
+import type { LinguaProps } from '@tooinfinity/lingua-react';
+
+const lingua: LinguaProps = {
+  locale: 'en',
+  locales: ['en', 'fr', 'ar'],
+  translations: {
+    messages: {
+      welcome: 'Welcome',
+      greeting: 'Hello :name',
+    },
+    nested: {
+      group: {
+        deep: 'Deeply nested value',
+      },
+    },
+  },
+  direction: 'ltr',
+  isRtl: false,
+};
+```
+
+`TranslationValue` is `string | Record<string, TranslationValue>`, so nested
+messages are fully typed and non-string leaves are rejected at compile time.
+Access nested values at runtime via `useTranslations().__('messages.greeting')`
+or by narrowing `LinguaProps['translations']`.
 
 ---
 

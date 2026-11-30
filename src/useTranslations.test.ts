@@ -1,6 +1,6 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { renderHook } from '@testing-library/react';
-import type { LinguaProps } from './types';
+import type { LinguaProps, TranslationValue } from './types';
 import { applyReplacements, useTranslations } from './useTranslations';
 import { usePage } from '@inertiajs/react';
 
@@ -43,9 +43,6 @@ const makeLingua = (overrides: Partial<LinguaProps> = {}): LinguaProps => ({
     },
     nested: {
       deep: 'deep value',
-    },
-    objects: {
-      config: { enabled: true },
     },
   },
   direction: 'ltr',
@@ -215,7 +212,19 @@ describe('useTranslations', () => {
     });
 
     it('returns the key when the resolved value is not a string', () => {
-      const { result } = renderHookWith(linguaPageProps(makeLingua()));
+      // Inertia page props arrive as `unknown`, so a non-conforming leaf can
+      // reach the hook at the boundary even though the type contract forbids
+      // it. The hook stays defensive and falls back to the key.
+      const { result } = renderHookWith(
+        linguaPageProps(
+          makeLingua({
+            translations: {
+              messages: { welcome: 'Welcome' },
+              objects: { config: { enabled: true } } as unknown as TranslationValue,
+            },
+          })
+        )
+      );
       expect(result.current.__('objects.config')).toBe('objects.config');
     });
   });

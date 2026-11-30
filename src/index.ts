@@ -3,4 +3,4 @@ export { useTranslations } from './useTranslations';
 export type { UseTranslationsReturn } from './useTranslations';
 
 // Types
-export type { LinguaProps, LinguaPageProps, TranslateFunction } from './types';
+export type { LinguaProps, LinguaPageProps, TranslateFunction, TranslationValue } from './types';

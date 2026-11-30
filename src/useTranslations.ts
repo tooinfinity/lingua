@@ -1,6 +1,6 @@
 import { usePage } from '@inertiajs/react';
 import { useCallback, useMemo } from 'react';
-import type { LinguaProps, TranslateFunction } from './types';
+import type { LinguaProps, TranslateFunction, TranslationValue } from './types';
 
 /**
  * Escape regular-expression metacharacters so a placeholder key is matched
@@ -52,7 +52,7 @@ export interface UseTranslationsReturn {
   /** Whether current locale is RTL */
   isRtl: boolean;
   /** Raw translations object */
-  translations: Record<string, Record<string, string | object>>;
+  translations: Record<string, TranslationValue>;
 }
 
 /**
