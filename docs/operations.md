@@ -1,0 +1,102 @@
+# Operational Guidance
+
+This guide covers troubleshooting, security expectations, and upgrade/migration
+notes for Laravel Lingua.
+
+## Troubleshooting
+
+### Installation
+
+| Symptom | Likely cause | Fix |
+|---------|--------------|-----|
+| `config/lingua.php` not created | Installer did not publish config | Run `php artisan lingua:install` (publishes tag `lingua-config`). |
+| `lingua:install` command not found | Package not installed or autoloader stale | Run `composer require tooinfinity/lingua` then `composer dump-autoload`. |
+| `--adapter=react` fails | Unsupported adapter value or package manager missing | Only `react` is supported. Ensure npm/yarn/pnpm/bun is available. |
+
+### Routes
+
+| Symptom | Likely cause | Fix |
+|---------|--------------|-----|
+| `lingua.locale.update` route missing | `routes.enabled` is `false` | Set `config('lingua.routes.enabled')` to `true`. |
+| 405 Method Not Allowed on `/locale` | Route only accepts `POST` | Use `POST` (the route does not accept `GET`). |
+| Invalid locale rejected | Locale not in `config('lingua.locales')` | Add the locale to `locales`, or request a supported one. |
+
+### Locale
+
+| Symptom | Likely cause | Fix |
+|---------|--------------|-----|
+| Locale does not persist across requests | Cookie persistence disabled | Set `resolvers.cookie.persist_on_set` to `true`. |
+| Cookie not read outside HTTP | No `Request` available | Provide a `Request` to `Lingua::getLocale($request)`, or rely on session/config. |
+| `en-us` not matched | Normalization differences | Locales are normalized (`en-us` → `en_US`); ensure `locales` uses the same canonical form. |
+
+### Translation loading
+
+| Symptom | Likely cause | Fix |
+|---------|--------------|-----|
+| Translations empty | Wrong `translation_driver` | Set `translation_driver` to `php` for `lang/{locale}/*.php` or `json` for `lang/{locale}.json`. |
+| `translationGroup()` returns `[]` under JSON driver | JSON has no group concept | Use `translations()` for the flat map, or switch to the PHP driver. |
+| `MalformedTranslationFileException` | Syntax error in `lang/{locale}.json` | Validate the JSON file; the exception message identifies the problem. |
+| Group not found | Missing or misspelled group file | Create `lang/{locale}/{group}.php` and verify the name spelling. |
+
+## Security
+
+### Translation-group names
+
+Group names are validated before they are used to build a file path:
+
+- Empty names are rejected.
+- Path separators (`/`, `\`) and null bytes are rejected.
+- `.` and `..` are rejected.
+- Names must match `^[a-zA-Z0-9_.-]+$`.
+
+The resolved path is additionally checked with `realpath()` to confirm it stays
+inside the intended locale translation directory, blocking path traversal and
+symlink escape. Invalid names throw
+`TooInfinity\Lingua\Exceptions\InvalidTranslationGroupException`.
+
+**Do not pass unsanitized user input directly as a translation-group name.**
+Validate it against the same convention before passing it to
+`Lingua::translationGroup()`, `Lingua::translationsFor()`, or as a
+`lingua` middleware parameter.
+
+### Translation files
+
+PHP group files must return an array; non-array files are skipped. JSON files
+must contain an object of key-value pairs; arrays and non-object payloads throw
+`MalformedTranslationFileException`. Missing files yield empty translation sets
+rather than errors.
+
+### Locale switching
+
+The `POST /locale` route validates the requested locale against the configured
+supported locales (`Rule::in($lingua->supportedLocales())`). Only supported
+locales can be activated through the endpoint.
+
+## Upgrade and migration notes
+
+### 0.3.0 — Laravel 11 support dropped
+
+Laravel 11 support was dropped to make room for Laravel 13 and Inertia 3. If you
+are still on Laravel 11, pin `tooinfinity/lingua` to `^0.2.0`.
+
+### Decoupling of the React adapter
+
+Earlier versions installed `@tooinfinity/lingua-react` unconditionally as part of
+`php artisan lingua:install`. The React adapter is now installed explicitly:
+
+```bash
+php artisan lingua:install --adapter=react
+```
+
+The core package itself is frontend-agnostic and has no React dependency.
+
+### Configuration keys
+
+All configuration lives in `config/lingua.php` after running
+`php artisan lingua:install`. Review the published file for the current defaults;
+defaults are documented inline in the file and summarized in the
+[installation guide](./installation.md#publish-and-edit-configuration).
+
+There are no planned or unsupported features documented as available in these
+guides. If a behavior or compatibility requirement changes, update this guide
+alongside the code.

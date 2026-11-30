@@ -1,0 +1,191 @@
+# Translation Sources and Loading
+
+This guide covers the translation file formats, the translation driver, eager
+versus lazy loading, and the translation-group APIs.
+
+## Architecture
+
+The `TooInfinity\Lingua\Lingua` class owns translation loading and fallback
+behavior. Frontend-specific consumption belongs to adapters
+(for example `@tooinfinity/lingua-react`).
+
+## Translation drivers
+
+Configure the driver in `config/lingua.php`:
+
+```php
+'translation_driver' => 'php', // or 'json'
+```
+
+| Driver | Source | Shape | Default |
+|--------|--------|-------|---------|
+| `php` | `lang/{locale}/*.php` | Groups keyed by file name | Yes |
+| `json` | `lang/{locale}.json` | Flat key-value map | No |
+
+### PHP translations (default)
+
+PHP translations are organized in groups (files) under `lang/{locale}/`:
+
+```
+lang/
+├── en/
+│   ├── messages.php
+│   └── validation.php
+└── fr/
+    ├── messages.php
+    └── validation.php
+```
+
+```php
+// lang/en/messages.php
+return [
+    'welcome' => 'Welcome!',
+    'greeting' => 'Hello, :name!',
+];
+```
+
+Each group file must return an array. Non-array files are skipped.
+
+### JSON translations
+
+JSON translations use a flat key-value structure in `lang/{locale}.json`:
+
+```
+lang/
+├── en.json
+└── fr.json
+```
+
+```json
+// lang/en.json
+{
+  "Welcome!": "Welcome!",
+  "Hello, :name!": "Hello, :name!",
+  "auth.login": "Login"
+}
+```
+
+A missing JSON file yields an empty translation set. A malformed JSON file, a
+non-object payload, or a JSON array throws
+`TooInfinity\Lingua\Exceptions\MalformedTranslationFileException`.
+
+> JSON translations are ideal for simple apps or when using Laravel's `__()`
+> helper with literal string keys. They do not support translation groups.
+
+## Eager versus lazy loading
+
+| Method | Behavior | Use when |
+|--------|----------|----------|
+| `Lingua::translations()` | Loads **all** groups (PHP driver) or the whole JSON file. | You need every translation on the page (default middleware behavior). |
+| `Lingua::translationGroup(string $group)` | Loads a single group. | You need one specific group. |
+| `Lingua::translationsFor(array $groups)` | Loads several named groups. | You need a subset of groups. |
+
+With the JSON driver, groups are not applicable: `translationGroup()` and
+`translationsFor()` return `[]` because JSON translations are stored in a single
+flat file. This keeps eager and lazy access consistent with the configured
+driver — PHP files are never read implicitly under the JSON driver.
+
+### Eager loading (all translations)
+
+```php
+$translations = $lingua->translations();
+// [
+//   'messages' => ['welcome' => 'Welcome!', 'greeting' => 'Hello, :name!'],
+//   'validation' => ['required' => 'Required'],
+// ]
+```
+
+### Lazy loading (specific groups)
+
+```php
+$translations = $lingua->translationsFor(['common', 'validation']);
+// ['common' => [...], 'validation' => [...]]
+
+$auth = $lingua->translationGroup('auth');
+// ['login' => 'Login', 'logout' => 'Logout']
+```
+
+Requesting a non-existent PHP group returns `[]`. Invalid group names (path
+traversal, separators, null bytes, `.`, `..`, or characters outside
+`^[a-zA-Z0-9_.-]+$`) throw
+`TooInfinity\Lingua\Exceptions\InvalidTranslationGroupException`.
+
+## Middleware-driven lazy loading
+
+When the `lingua` middleware is applied with group parameters, only those groups
+are loaded for that route:
+
+```php
+Route::middleware(['web', 'lingua:dashboard,common'])->get('/dashboard', function () {
+    // Only the 'dashboard' and 'common' groups are shared.
+});
+```
+
+Without group parameters, all translations are shared:
+
+```php
+Route::middleware(['web', 'lingua'])->get('/dashboard', function () {
+    // All groups are shared.
+});
+```
+
+The middleware always shares `locale`, `locales`, `direction`, and `isRtl`,
+regardless of which translation groups are loaded. See the
+[Inertia integration guide](./inertia.md).
+
+## Missing keys and fallback lookup
+
+Missing keys are filled from the default locale (see
+[Locale resolution and fallback](./locale-resolution.md#fallback-translations)).
+When the current locale matches the default locale, no fallback merge occurs.
+
+### PHP driver fallback
+
+Fallback is applied per group using `array_replace_recursive`, so nested keys
+from the default locale are preserved while current-locale values take
+precedence.
+
+### JSON driver fallback
+
+Fallback is applied across the flat map using `array_replace`, so
+current-locale values take precedence over default-locale values.
+
+## Available groups
+
+`Lingua::availableGroups()` returns the sorted list of PHP group file names for
+the current locale:
+
+```php
+$lingua->availableGroups(); // ['auth', 'common', 'dashboard', 'validation']
+```
+
+It returns `[]` when the locale directory does not exist. Groups are resolved
+for the current locale only.
+
+## Security constraints for translation-group loading
+
+Translation-group names are validated before they are used to build a file path:
+
+- Empty names are rejected.
+- Path separators (`/`, `\`) and null bytes are rejected.
+- `.` and `..` are rejected.
+- Names must match `^[a-zA-Z0-9_.-]+$`.
+
+In addition, the resolved file path is checked with `realpath()` to ensure it
+stays inside the intended locale translation directory. Symlinks or traversal
+attempts that resolve outside the directory are not loaded and return `[]` for
+that group.
+
+These constraints apply to `translationGroup()`, `translationsFor()`, and
+middleware group parameters. They exist so untrusted group names (for example
+from request input) cannot be used to read arbitrary files.
+
+## Troubleshooting
+
+| Symptom | Likely cause | Fix |
+|---------|--------------|-----|
+| Translations are empty | Wrong `translation_driver` for your file format | Match `translation_driver` to `php` (`.php` groups) or `json` (`.json` files). |
+| `translationGroup()` returns `[]` under JSON driver | JSON has no group concept | Use `translations()` for the flat map, or switch to the PHP driver. |
+| Group not found | Group file missing or mistyped | Create `lang/{locale}/{group}.php` or check the name spelling. |
+| Malformed JSON error | Syntax error in `lang/{locale}.json` | Validate the JSON file; see the exception message for details. |
+| Unexpected `..`/separator error | Group name contains invalid characters | Sanitize group names to `^[a-zA-Z0-9_.-]+$`. |

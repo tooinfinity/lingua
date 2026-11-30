@@ -1,0 +1,205 @@
+# Locale Resolution and Fallback
+
+This guide explains how Lingua resolves the active locale, how locales are
+normalized, and how fallback translations work.
+
+## Architecture
+
+The `TooInfinity\Lingua\Lingua` class owns locale resolution, translation
+loading, fallback behavior, and the shared integration contract. Frontend-specific
+APIs belong to their respective adapters (for example `@tooinfinity/lingua-react`).
+
+## Resolution lifecycle
+
+`Lingua::getLocale(?Request $request = null)` resolves the locale in this order:
+
+1. **Configured resolvers** — in priority order:
+   1. `SessionResolver` reads `config('lingua.resolvers.session.key')` (default
+      `'lingua.locale'`) from the session.
+   2. `CookieResolver` reads `config('lingua.resolvers.cookie.key')` (default
+      `'lingua_locale'`) from the request cookies.
+
+   Each resolver returns its candidates in preference order. The first candidate
+   that normalizes to a supported locale wins.
+2. **Default locale** — `config('lingua.default')`, falling back to
+   `config('app.locale')` (`'en'` by default) when `null`.
+3. **Normalization** — the resolved locale is normalized before being returned.
+
+### Resolver precedence example
+
+```php
+config(['lingua.locales' => ['en', 'fr']]);
+
+// Session wins over cookie.
+session()->put('lingua.locale', 'fr');
+$request->cookies->set('lingua_locale', 'en');
+
+$lingua->getLocale($request); // 'fr'
+```
+
+When no request is available (for example outside the HTTP layer), cookie
+candidates cannot be read and only session / config resolution applies:
+
+```php
+// Cookie is ignored without a Request.
+session()->put('lingua.locale', 'en');
+$lingua->getLocale(); // 'en'
+```
+
+## Supported locales
+
+Supported locales are configured via `config('lingua.locales')` (default `['en']`).
+Every resolved or requested locale is validated against this list. Use
+`Lingua::supportedLocales()` to retrieve them, and `Lingua::isLocaleSupported()`
+to check a single locale.
+
+```php
+$lingua->supportedLocales(); // ['en', 'fr', 'es']
+$lingua->isLocaleSupported('fr'); // true
+$lingua->isLocaleSupported('de'); // false
+```
+
+Requesting an unsupported locale through the locale-switch route returns a
+validation error (see [route configuration](#route-configuration) below).
+
+## Locale normalization
+
+Locales are normalized to a consistent internal representation:
+
+- Whitespace is trimmed.
+- Hyphens are converted to underscores (`en-US` → `en_US`).
+- The language is lowercased and the region is uppercased (`EN-us` → `en_US`).
+- A locale without a region is lowercased (`FR` → `fr`).
+
+```php
+$lingua->normalizeLocale('en-US'); // 'en_US'
+$lingua->normalizeLocale('EN-us'); // 'en_US'
+$lingua->normalizeLocale(' fr ');  // 'fr'
+```
+
+Supported locales are normalized the same way, so `en_US` in `config('lingua.locales')`
+matches a session value of `en-us`.
+
+## Default and fallback locale
+
+When no resolver produces a supported locale, Lingua falls back to:
+
+1. `config('lingua.default')` — when set.
+2. `config('app.locale')` — when `default` is `null`.
+3. `'en'` — Laravel's fallback when `app.locale` is unset.
+
+```php
+config(['lingua.default' => null, 'app.locale' => 'de']);
+$lingua->getLocale(); // 'de'
+
+config(['lingua.default' => 'fr', 'app.locale' => 'de']);
+$lingua->getLocale(); // 'fr'
+```
+
+## Fallback translations
+
+When a translation key is missing in the current locale, Lingua fills it from the
+default locale. No fallback merge occurs when the current locale already matches
+the default locale.
+
+### PHP driver (default)
+
+`Lingua::translationGroup()` and `Lingua::translations()` merge the default
+locale's group over the current locale's group using `array_replace_recursive`,
+so current-locale values take precedence:
+
+```php
+// lang/en/auth.php
+return ['login' => 'Login', 'logout' => 'Logout'];
+
+// lang/fr/auth.php
+return ['login' => 'Connexion'];
+
+$lingua->setLocale('fr');
+$lingua->translationGroup('auth');
+// ['login' => 'Connexion', 'logout' => 'Logout']
+```
+
+### JSON driver
+
+`Lingua::translations()` loads `lang/{locale}.json` and merges the default
+locale's file using `array_replace`, so current-locale values take precedence:
+
+```php
+// lang/en.json
+{ "Welcome": "Welcome!", "Goodbye": "Goodbye!" }
+
+// lang/fr.json
+{ "Welcome": "Bienvenue!" }
+
+$lingua->setLocale('fr');
+$lingua->translations();
+// { "Welcome": "Bienvenue!", "Goodbye": "Goodbye!" }
+```
+
+A missing translation file yields an empty translation set. A malformed JSON file
+throws `TooInfinity\Lingua\Exceptions\MalformedTranslationFileException` rather
+than silently falling back.
+
+## Persistence
+
+### Session
+
+The chosen locale is written to the session (`lingua.locale`) by
+`Lingua::setLocale()`. It persists across requests for the session lifetime.
+
+### Cookie
+
+A cookie (`lingua_locale`) is only written when
+`config('lingua.resolvers.cookie.persist_on_set')` is `true` (default `false`).
+When enabled, the cookie lives for
+`config('lingua.resolvers.cookie.ttl_minutes')` minutes (default 43200 = 30 days).
+
+```php
+// config/lingua.php
+'resolvers' => [
+    'cookie' => [
+        'persist_on_set' => true,
+        'ttl_minutes' => 60 * 24 * 30,
+    ],
+],
+```
+
+## Route configuration
+
+The package registers a `POST /locale` route (name `lingua.locale.update`)
+unless `config('lingua.routes.enabled')` is `false`. The route:
+
+- Validates `locale` against `config('lingua.locales')`.
+- Calls `Lingua::setLocale()` (session + cookie when `persist_on_set` is enabled).
+- Redirects back to the previous page.
+
+The prefix and middleware are configurable:
+
+```php
+// config/lingua.php
+'routes' => [
+    'enabled' => true,
+    'prefix' => 'api',        // route becomes POST /api/locale
+    'middleware' => ['web'],
+],
+```
+
+A custom controller can replace the default `LinguaLocaleController`:
+
+```php
+// config/lingua.php
+'controller' => \App\Http\Controllers\LocaleController::class,
+```
+
+## Common configuration scenarios
+
+| Scenario | Configuration |
+|----------|---------------|
+| Single locale | `'locales' => ['en']` |
+| Multiple locales with default | `'locales' => ['en', 'fr', 'es'], 'default' => 'en'` |
+| Default follows app locale | `'default' => null` (default) |
+| Persist locale in cookie | `'resolvers.cookie.persist_on_set' => true` |
+| Disable package routes | `'routes.enabled' => false` |
+| Prefix routes under `/api` | `'routes.prefix' => 'api'` |
+| Stop auto-registering middleware | `'middleware.auto_register' => false` |
