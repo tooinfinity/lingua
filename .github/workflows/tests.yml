@@ -1,17 +1,77 @@
 name: Tests
 
-on: ['push', 'pull_request']
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
 
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  ci:
+  validate:
+    name: Validate Composer manifest & lock file
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@900f2210b1d28bbbd0bd22d17926b9e224e8f231 # v6
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@a919ff576a94b0fd7ec15f090dd9cf16b76c2c0b # v2
+        with:
+          php-version: 8.4
+
+      - name: Install dependencies from the committed lock file
+        run: composer install --no-interaction --prefer-dist --no-scripts
+
+      - name: Validate manifest and lock-file consistency
+        run: composer validate --strict
+
+  quality:
+    name: Quality suite (Pint, coverage, type coverage, PHPStan, Rector)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@900f2210b1d28bbbd0bd22d17926b9e224e8f231 # v6
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@a919ff576a94b0fd7ec15f090dd9cf16b76c2c0b # v2
+        with:
+          php-version: 8.4
+          extensions: dom, mbstring, zip, fileinfo
+          coverage: pcov
+
+      - name: Get Composer cache directory
+        id: composer-cache
+        shell: bash
+        run: echo "dir=$(composer config cache-files-dir)" >> $GITHUB_OUTPUT
+
+      - name: Cache dependencies
+        uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5
+        with:
+          path: ${{ steps.composer-cache.outputs.dir }}
+          key: dependencies-ubuntu-php-8.4-stable-${{ hashFiles('composer.lock') }}
+          restore-keys: dependencies-ubuntu-php-8.4-stable-
+
+      - name: Install Composer dependencies
+        run: composer install --no-interaction --prefer-dist
+
+      - name: Run full quality suite
+        run: composer test
+
+  test:
+    name: Tests P${{ matrix.php }} - L${{ matrix.laravel-version }} - ${{ matrix.os }} - ${{ matrix.dependency-version }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
+      max-parallel: 6
       matrix:
-        os: [ubuntu-latest]
+        os: [ubuntu-latest, windows-latest]
         php: [8.4]
         include:
           - laravel-version: "12.*"
@@ -21,11 +81,7 @@ jobs:
             inertia-version: "3.*"
             testbench-version: "11.*"
         dependency-version: [prefer-lowest, prefer-stable]
-
-    name: Tests P${{ matrix.php }} - L${{ matrix.laravel-version }} - ${{ matrix.os }} - ${{ matrix.dependency-version }}
-
     steps:
-
       - name: Checkout
         uses: actions/checkout@900f2210b1d28bbbd0bd22d17926b9e224e8f231 # v6
 
@@ -45,8 +101,8 @@ jobs:
         uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5
         with:
           path: ${{ steps.composer-cache.outputs.dir }}
-          key: dependencies-php-${{ matrix.php }}-os-${{ matrix.os }}-version-${{ matrix.dependency-version }}-composer-${{ hashFiles('composer.json') }}
-          restore-keys: dependencies-php-${{ matrix.php }}-os-${{ matrix.os }}-version-${{ matrix.dependency-version }}-composer-
+          key: dependencies-${{ matrix.os }}-php-${{ matrix.php }}-deps-${{ matrix.dependency-version }}-laravel-${{ matrix.laravel-version }}-composer-${{ hashFiles('composer.json') }}
+          restore-keys: dependencies-${{ matrix.os }}-php-${{ matrix.php }}-deps-${{ matrix.dependency-version }}-laravel-${{ matrix.laravel-version }}-composer-
 
       - name: Install Composer dependencies
         run: |
@@ -56,5 +112,23 @@ jobs:
             "orchestra/testbench:${{ matrix.testbench-version }}"
           composer update --${{ matrix.dependency-version }} --no-interaction --prefer-dist
 
-      - name: Run full test suite (lint, type coverage, unit coverage, static analysis, rector)
-        run: composer test
+      - name: Run unit tests
+        run: composer test:unit
+
+  audit:
+    name: Composer dependency security audit
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@900f2210b1d28bbbd0bd22d17926b9e224e8f231 # v6
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@a919ff576a94b0fd7ec15f090dd9cf16b76c2c0b # v2
+        with:
+          php-version: 8.4
+
+      - name: Install Composer dependencies
+        run: composer install --no-interaction --prefer-dist --no-scripts
+
+      - name: Audit dependencies for known vulnerabilities
+        run: composer audit --no-interaction
