@@ -105,6 +105,7 @@ jobs:
           restore-keys: dependencies-${{ matrix.os }}-php-${{ matrix.php }}-deps-${{ matrix.dependency-version }}-laravel-${{ matrix.laravel-version }}-composer-
 
       - name: Install Composer dependencies
+        shell: bash
         run: |
           composer require --no-interaction --no-update "laravel/framework:${{ matrix.laravel-version }}"
           composer require --no-interaction --no-update --dev \
