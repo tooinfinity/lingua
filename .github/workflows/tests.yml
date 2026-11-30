@@ -27,14 +27,14 @@ jobs:
     steps:
 
       - name: Checkout
-        uses: actions/checkout@900f2210b1d28bbbd0bd22d17926b9e224e8f231 #v6
+        uses: actions/checkout@900f2210b1d28bbbd0bd22d17926b9e224e8f231 # v6
 
       - name: Setup PHP
-        uses: shivammathur/setup-php@a919ff576a94b0fd7ec15f090dd9cf16b76c2c0b #v2
+        uses: shivammathur/setup-php@a919ff576a94b0fd7ec15f090dd9cf16b76c2c0b # v2
         with:
           php-version: ${{ matrix.php }}
           extensions: dom, mbstring, zip, fileinfo
-          coverage: none
+          coverage: pcov
 
       - name: Get Composer cache directory
         id: composer-cache
@@ -56,5 +56,5 @@ jobs:
             "orchestra/testbench:${{ matrix.testbench-version }}"
           composer update --${{ matrix.dependency-version }} --no-interaction --prefer-dist
 
-      - name: Integration Tests
-        run: php ./vendor/bin/pest
+      - name: Run full test suite (lint, type coverage, unit coverage, static analysis, rector)
+        run: composer test
