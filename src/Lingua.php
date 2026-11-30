@@ -13,6 +13,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\File;
 use TooInfinity\Lingua\Contracts\LocaleResolverInterface;
+use TooInfinity\Lingua\Exceptions\InvalidTranslationGroupException;
 use TooInfinity\Lingua\Exceptions\UnsupportedLocaleException;
 use TooInfinity\Lingua\Support\Resolvers\CookieResolver;
 use TooInfinity\Lingua\Support\Resolvers\SessionResolver;
@@ -232,6 +233,8 @@ final readonly class Lingua
         if ($driver === 'json') {
             return [];
         }
+
+        $this->validateTranslationGroup($group);
 
         $translations = $this->loadPhpTranslationGroup($locale, $group);
 
@@ -509,15 +512,66 @@ final readonly class Lingua
     }
 
     /**
+     * Validate a translation group name before it is used to build a file path.
+     *
+     * Rejects empty names, path separators, null bytes, traversal segments, and
+     * any name that does not match the supported translation-group naming
+     * convention (alphanumeric characters, underscores, hyphens, and dots).
+     *
+     * @throws InvalidTranslationGroupException When the group name is invalid
+     */
+    private function validateTranslationGroup(string $group): void
+    {
+        if ($group === '') {
+            throw new InvalidTranslationGroupException('Translation group name cannot be empty.');
+        }
+
+        // Reject path separators and null bytes that could escape the intended
+        // locale translation directory.
+        if (str_contains($group, '/')
+            || str_contains($group, '\\')
+            || str_contains($group, "\0")) {
+            throw new InvalidTranslationGroupException(
+                sprintf('Translation group "%s" contains invalid path characters.', $group),
+            );
+        }
+
+        // Reject current-directory and parent-directory traversal segments.
+        if ($group === '.' || $group === '..') {
+            throw new InvalidTranslationGroupException(
+                sprintf('Translation group "%s" is not a valid group name.', $group),
+            );
+        }
+
+        // Enforce the supported translation-group naming convention.
+        if (! preg_match('/^[a-zA-Z0-9_.-]+\z/', $group)) {
+            throw new InvalidTranslationGroupException(
+                sprintf('Translation group "%s" does not match the supported naming convention.', $group),
+            );
+        }
+    }
+
+    /**
      * Load a single PHP translation group for a specific locale.
      *
      * @return array<string, mixed>
      */
     private function loadPhpTranslationGroup(string $locale, string $group): array
     {
-        $path = $this->app->langPath($locale.'/'.$group.'.php');
+        $translationDirectory = $this->app->langPath($locale);
+        $path = $translationDirectory.'/'.$group.'.php';
 
-        if (! File::exists($path)) {
+        $resolvedPath = realpath($path);
+        $resolvedDirectory = realpath($translationDirectory);
+
+        // Never load a file that does not exist or that resolves outside the
+        // intended locale translation directory, blocking path traversal.
+        if ($resolvedPath === false || $resolvedDirectory === false) {
+            return [];
+        }
+
+        if ($resolvedPath !== $resolvedDirectory
+            && ! str_starts_with($resolvedPath, $resolvedDirectory.DIRECTORY_SEPARATOR)) {
             return [];
         }
 

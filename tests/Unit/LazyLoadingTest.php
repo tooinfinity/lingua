@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Illuminate\Support\Facades\File;
+use TooInfinity\Lingua\Exceptions\InvalidTranslationGroupException;
 use TooInfinity\Lingua\Lingua;
 
 beforeEach(function (): void {
@@ -147,6 +148,50 @@ describe('translationGroup', function (): void {
         expect($validation)->toHaveKey('required')
             ->not->toHaveKey('login');
     });
+
+    it('loads groups with dots in the name', function (): void {
+        File::put($this->langPath.'/vendor.package.php', '<?php return ["key" => "value"];');
+
+        $translations = $this->lingua->translationGroup('vendor.package');
+
+        expect($translations)->toBe(['key' => 'value']);
+    });
+
+    it('throws for group names with path traversal', function (): void {
+        $this->lingua->translationGroup('../secret');
+    })->throws(InvalidTranslationGroupException::class);
+
+    it('throws for group names with path separators', function (): void {
+        $this->lingua->translationGroup('auth/../secret');
+    })->throws(InvalidTranslationGroupException::class);
+
+    it('throws for group names with backslash separators', function (): void {
+        $this->lingua->translationGroup('auth\\..\\secret');
+    })->throws(InvalidTranslationGroupException::class);
+
+    it('throws for group names containing null bytes', function (): void {
+        $this->lingua->translationGroup("auth\0../secret");
+    })->throws(InvalidTranslationGroupException::class);
+
+    it('throws for dot group name', function (): void {
+        $this->lingua->translationGroup('.');
+    })->throws(InvalidTranslationGroupException::class);
+
+    it('throws for double-dot group name', function (): void {
+        $this->lingua->translationGroup('..');
+    })->throws(InvalidTranslationGroupException::class);
+
+    it('throws for empty group name', function (): void {
+        $this->lingua->translationGroup('');
+    })->throws(InvalidTranslationGroupException::class);
+
+    it('throws for group names with invalid characters', function (): void {
+        $this->lingua->translationGroup('auth;rm -rf');
+    })->throws(InvalidTranslationGroupException::class);
+
+    it('translationsFor throws for an invalid group', function (): void {
+        $this->lingua->translationsFor(['auth', '../secret']);
+    })->throws(InvalidTranslationGroupException::class);
 });
 
 describe('translationsFor', function (): void {
