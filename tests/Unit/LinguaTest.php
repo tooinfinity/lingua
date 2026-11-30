@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\File;
+use TooInfinity\Lingua\Contracts\LocaleResolverInterface;
 use TooInfinity\Lingua\Exceptions\UnsupportedLocaleException;
 use TooInfinity\Lingua\Lingua;
 
@@ -481,5 +483,24 @@ describe('Lingua Coverage Edge Cases', function (): void {
         expect($merged)->toBe([
             'common' => ['app' => 'Current'],
         ]);
+    });
+
+    it('uses injected resolvers instead of the default ones', function (): void {
+        $resolver = new class implements LocaleResolverInterface
+        {
+            public function resolve(Request $request): ?string
+            {
+                return null;
+            }
+
+            public function resolveAll(Request $request): array
+            {
+                return [];
+            }
+        };
+
+        $lingua = new Lingua(app(), [$resolver]);
+
+        expect($lingua->getLocale())->toBe('en');
     });
 });

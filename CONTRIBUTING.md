@@ -23,25 +23,28 @@ Clone your fork, then install the dev dependencies:
 ```bash
 composer install
 ```
-## Lint
+## Quality gates
 
-Lint your code:
-```bash
-composer lint
-```
-## Tests
+The same checks run locally and in CI. They are defined as Composer scripts in `composer.json` and executed by the `test` script:
 
-Run all tests:
+| Check | Command | Enforced threshold |
+|-------|---------|--------------------|
+| Coding style | `composer lint` | — |
+| Type coverage | `composer test:type-coverage` | exactly 100% |
+| Unit tests + coverage | `composer test:unit` | exactly 100% |
+| Static analysis | `composer test:types` | — |
+| Rector (dry-run) | `composer test:refactor` | — |
+
+Run every gate at once:
 ```bash
 composer test
 ```
 
-Check types:
+Run an individual gate:
 ```bash
-composer test:types
-```
-
-Unit tests:
-```bash
+composer lint
+composer test:type-coverage
 composer test:unit
+composer test:types
+composer test:refactor
 ```
