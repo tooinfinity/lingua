@@ -24,7 +24,8 @@ npm install @tooinfinity/lingua-react
 
 **Requirements:**
 - React 18+ or 19+
-- @inertiajs/react 1.0+ or 2.0+
+- @inertiajs/react 1.0+, 2.0+ or 3.0+
+  - Note: Inertia 3 requires React 19
 - Laravel Lingua (PHP package) installed on backend
 
 ---
