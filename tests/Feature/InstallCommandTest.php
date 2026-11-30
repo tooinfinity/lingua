@@ -59,10 +59,57 @@ describe('command registration', function (): void {
 
         expect($command->getDescription())->toBe('Install Lingua package resources');
     });
+
+    it('defines an optional adapter option', function (): void {
+        $command = new InstallCommand;
+
+        $option = $command->getDefinition()->getOption('adapter');
+
+        expect($command->getDefinition()->hasOption('adapter'))->toBeTrue();
+        expect($option->isValueOptional())->toBeTrue();
+        expect($option->isValueRequired())->toBeFalse();
+    });
 });
 
-describe('package manager detection', function (): void {
-    it('detects npm as default when no lock file exists', function (): void {
+describe('default installation (core only, no adapter)', function (): void {
+    it('publishes config without installing any frontend adapter', function (): void {
+        Process::fake();
+
+        $this->artisan('lingua:install')
+            ->assertSuccessful()
+            ->assertExitCode(0);
+
+        Process::assertNothingRan();
+    });
+
+    it('installs only core when adapter is explicitly none', function (): void {
+        Process::fake();
+
+        $this->artisan('lingua:install --adapter=none')
+            ->assertSuccessful()
+            ->assertExitCode(0);
+
+        Process::assertNothingRan();
+    });
+});
+
+describe('react adapter installation', function (): void {
+    it('publishes config and installs @tooinfinity/lingua-react with --adapter=react', function (): void {
+        Process::fake([
+            'npm install @tooinfinity/lingua-react' => Process::result(
+                output: 'added 1 package in 2s',
+                exitCode: 0
+            ),
+        ]);
+
+        $this->artisan('lingua:install --adapter=react')
+            ->assertSuccessful()
+            ->assertExitCode(0);
+
+        Process::assertRan('npm install @tooinfinity/lingua-react');
+    });
+
+    it('detects npm as default package manager when no lock file exists', function (): void {
         Process::fake([
             'npm install @tooinfinity/lingua-react' => Process::result(
                 output: 'added 1 package',
@@ -70,7 +117,7 @@ describe('package manager detection', function (): void {
             ),
         ]);
 
-        $this->artisan('lingua:install')
+        $this->artisan('lingua:install --adapter=react')
             ->assertSuccessful();
 
         Process::assertRan('npm install @tooinfinity/lingua-react');
@@ -86,7 +133,7 @@ describe('package manager detection', function (): void {
             ),
         ]);
 
-        $this->artisan('lingua:install')
+        $this->artisan('lingua:install --adapter=react')
             ->assertSuccessful();
 
         Process::assertRan('yarn add @tooinfinity/lingua-react');
@@ -102,7 +149,7 @@ describe('package manager detection', function (): void {
             ),
         ]);
 
-        $this->artisan('lingua:install')
+        $this->artisan('lingua:install --adapter=react')
             ->assertSuccessful();
 
         Process::assertRan('pnpm add @tooinfinity/lingua-react');
@@ -118,7 +165,7 @@ describe('package manager detection', function (): void {
             ),
         ]);
 
-        $this->artisan('lingua:install')
+        $this->artisan('lingua:install --adapter=react')
             ->assertSuccessful();
 
         Process::assertRan('bun add @tooinfinity/lingua-react');
@@ -134,7 +181,7 @@ describe('package manager detection', function (): void {
             ),
         ]);
 
-        $this->artisan('lingua:install')
+        $this->artisan('lingua:install --adapter=react')
             ->assertSuccessful();
 
         Process::assertRan('bun add @tooinfinity/lingua-react');
@@ -153,7 +200,7 @@ describe('package manager detection', function (): void {
             ),
         ]);
 
-        $this->artisan('lingua:install')
+        $this->artisan('lingua:install --adapter=react')
             ->assertSuccessful();
 
         Process::assertRan('bun add @tooinfinity/lingua-react');
@@ -170,108 +217,13 @@ describe('package manager detection', function (): void {
             ),
         ]);
 
-        $this->artisan('lingua:install')
+        $this->artisan('lingua:install --adapter=react')
             ->assertSuccessful();
 
         Process::assertRan('pnpm add @tooinfinity/lingua-react');
     });
-});
 
-describe('build install command', function (): void {
-    it('builds correct npm command', function (): void {
-        Process::fake([
-            'npm install @tooinfinity/lingua-react' => Process::result(
-                output: 'added 1 package',
-                exitCode: 0
-            ),
-        ]);
-
-        $this->artisan('lingua:install')
-            ->assertSuccessful();
-
-        Process::assertRan(fn ($process): bool => $process->command === 'npm install @tooinfinity/lingua-react');
-    });
-
-    it('builds correct yarn command', function (): void {
-        File::put(base_path('yarn.lock'), '# yarn lockfile');
-
-        Process::fake([
-            'yarn add @tooinfinity/lingua-react' => Process::result(
-                output: 'success',
-                exitCode: 0
-            ),
-        ]);
-
-        $this->artisan('lingua:install')
-            ->assertSuccessful();
-
-        Process::assertRan(fn ($process): bool => $process->command === 'yarn add @tooinfinity/lingua-react');
-    });
-
-    it('builds correct pnpm command', function (): void {
-        File::put(base_path('pnpm-lock.yaml'), 'lockfileVersion: 5.4');
-
-        Process::fake([
-            'pnpm add @tooinfinity/lingua-react' => Process::result(
-                output: 'success',
-                exitCode: 0
-            ),
-        ]);
-
-        $this->artisan('lingua:install')
-            ->assertSuccessful();
-
-        Process::assertRan(fn ($process): bool => $process->command === 'pnpm add @tooinfinity/lingua-react');
-    });
-
-    it('builds correct bun command', function (): void {
-        File::put(base_path('bun.lockb'), 'binary lock file content');
-
-        Process::fake([
-            'bun add @tooinfinity/lingua-react' => Process::result(
-                output: 'success',
-                exitCode: 0
-            ),
-        ]);
-
-        $this->artisan('lingua:install')
-            ->assertSuccessful();
-
-        Process::assertRan(fn ($process): bool => $process->command === 'bun add @tooinfinity/lingua-react');
-    });
-});
-
-describe('successful installation', function (): void {
-    it('publishes config and installs npm package successfully', function (): void {
-        Process::fake([
-            'npm install @tooinfinity/lingua-react' => Process::result(
-                output: 'added 1 package in 2s',
-                exitCode: 0
-            ),
-        ]);
-
-        $this->artisan('lingua:install')
-            ->assertSuccessful()
-            ->assertExitCode(0);
-
-        Process::assertRan('npm install @tooinfinity/lingua-react');
-    });
-
-    it('returns success exit code on successful installation', function (): void {
-        Process::fake([
-            'npm install @tooinfinity/lingua-react' => Process::result(
-                output: 'success',
-                exitCode: 0
-            ),
-        ]);
-
-        $this->artisan('lingua:install')
-            ->assertExitCode(0);
-    });
-});
-
-describe('failed installation', function (): void {
-    it('returns failure when npm installation fails', function (): void {
+    it('returns failure when react adapter installation fails', function (): void {
         Process::fake([
             'npm install @tooinfinity/lingua-react' => Process::result(
                 output: '',
@@ -280,67 +232,23 @@ describe('failed installation', function (): void {
             ),
         ]);
 
-        $this->artisan('lingua:install')
+        $this->artisan('lingua:install --adapter=react')
             ->assertFailed()
             ->assertExitCode(1);
+
+        Process::assertRan('npm install @tooinfinity/lingua-react');
     });
+});
 
-    it('returns failure exit code when process is unsuccessful', function (): void {
-        Process::fake([
-            'npm install @tooinfinity/lingua-react' => Process::result(
-                output: '',
-                errorOutput: 'Package not found',
-                exitCode: 1
-            ),
-        ]);
+describe('unsupported adapter', function (): void {
+    it('returns failure when an unsupported adapter is requested', function (): void {
+        Process::fake();
 
-        $this->artisan('lingua:install')
+        $this->artisan('lingua:install --adapter=vue')
+            ->assertFailed()
             ->assertExitCode(1);
-    });
 
-    it('handles yarn installation failure', function (): void {
-        File::put(base_path('yarn.lock'), '# yarn lockfile');
-
-        Process::fake([
-            'yarn add @tooinfinity/lingua-react' => Process::result(
-                output: '',
-                errorOutput: 'error An unexpected error occurred',
-                exitCode: 1
-            ),
-        ]);
-
-        $this->artisan('lingua:install')
-            ->assertFailed();
-    });
-
-    it('handles pnpm installation failure', function (): void {
-        File::put(base_path('pnpm-lock.yaml'), 'lockfileVersion: 5.4');
-
-        Process::fake([
-            'pnpm add @tooinfinity/lingua-react' => Process::result(
-                output: '',
-                errorOutput: 'ERR_PNPM_NO_MATCHING_VERSION',
-                exitCode: 1
-            ),
-        ]);
-
-        $this->artisan('lingua:install')
-            ->assertFailed();
-    });
-
-    it('handles bun installation failure', function (): void {
-        File::put(base_path('bun.lockb'), 'binary lock file content');
-
-        Process::fake([
-            'bun add @tooinfinity/lingua-react' => Process::result(
-                output: '',
-                errorOutput: 'error: package not found',
-                exitCode: 1
-            ),
-        ]);
-
-        $this->artisan('lingua:install')
-            ->assertFailed();
+        Process::assertNothingRan();
     });
 });
 
@@ -354,7 +262,7 @@ describe('config publishing', function (): void {
         ]);
 
         // The command internally calls vendor:publish
-        $this->artisan('lingua:install')
+        $this->artisan('lingua:install --adapter=react')
             ->assertSuccessful();
 
         // Config should be published (or already exist from service provider)
@@ -365,7 +273,7 @@ describe('config publishing', function (): void {
 
 describe('config publishing failure', function (): void {
     it('returns failure when vendor:publish fails', function (): void {
-        // Ensure no npm command runs when config publish fails
+        // Ensure no adapter install runs when config publish fails
         Process::fake();
 
         // Create a custom failing vendor:publish command with proper signature
@@ -393,7 +301,7 @@ describe('config publishing failure', function (): void {
         Process::assertNothingRan();
     });
 
-    it('does not attempt npm install when config publish fails', function (): void {
+    it('does not attempt adapter install when config publish fails', function (): void {
         Process::fake();
 
         // Create a custom failing vendor:publish command with proper signature
@@ -411,10 +319,10 @@ describe('config publishing failure', function (): void {
 
         Artisan::registerCommand($failingCommand);
 
-        $this->artisan('lingua:install')
+        $this->artisan('lingua:install --adapter=react')
             ->assertFailed();
 
-        // Ensure npm install was never attempted
+        // Ensure adapter install was never attempted
         Process::assertNothingRan();
     });
 
