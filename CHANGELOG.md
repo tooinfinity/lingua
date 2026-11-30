@@ -6,6 +6,9 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+- **JSON translation loader** - Malformed JSON translation files are now reported via `MalformedTranslationFileException` (identifying the file and parse error) instead of being silently treated as an empty translation set. Missing files still return an empty set and valid empty objects load as expected.
+
 ## [0.2.0] - 2026-01-21
 
 ### Added
