@@ -390,7 +390,7 @@ describe('translations', function (): void {
         expect(fn () => $this->lingua->translations())
             ->toThrow(
                 MalformedTranslationFileException::class,
-                'Malformed translation file "'.$langPath.'/en.json":',
+                'Malformed translation file "'.$langPath.DIRECTORY_SEPARATOR.'en.json":',
             );
 
         // Cleanup
