@@ -144,7 +144,12 @@ final readonly class Lingua
         /** @var array<string> $locales */
         $locales = $config->get('lingua.locales', ['en']);
 
-        return $locales;
+        // Normalize to the canonical internal representation so the active
+        // locale, fallback paths, and frontend consumers all use underscores.
+        return array_map(
+            $this->normalizeLocale(...),
+            $locales,
+        );
     }
 
     /**
@@ -591,7 +596,7 @@ final readonly class Lingua
         /** @var string $locale */
         $locale = $config->get('app.locale', 'en');
 
-        return $default ?? $locale;
+        return $this->normalizeLocale($default ?? $locale);
     }
 
     /**
