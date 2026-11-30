@@ -17,7 +17,7 @@ jobs:
     strategy:
       matrix:
         include:
-          # Inertia 1 & 2 support React 18 and 19
+          # Inertia 2 supports React 18 and 19
           - node-version: 18
             inertia-version: '2'
             react-version: '18'
