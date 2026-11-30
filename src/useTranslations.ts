@@ -3,6 +3,30 @@ import { useCallback, useMemo } from 'react';
 import type { LinguaProps, TranslateFunction, TranslationValue } from './types';
 
 /**
+ * Resolve a dot-separated key by traversing nested objects. This keeps grouped
+ * PHP translation payloads working (e.g. `{ messages: { welcome: "..." } }`
+ * looked up as `messages.welcome`). Returns `undefined` when any segment is
+ * missing or the path leads to a non-object intermediate.
+ */
+function resolveNested(
+  translations: Record<string, TranslationValue>,
+  keys: string[]
+): unknown {
+  let value: unknown = translations;
+
+  for (const k of keys) {
+    if (value === undefined || value === null) return undefined;
+    if (typeof value === 'object' && value !== null) {
+      value = (value as Record<string, unknown>)[k];
+    } else {
+      return undefined;
+    }
+  }
+
+  return value;
+}
+
+/**
  * Escape regular-expression metacharacters so a placeholder key is matched
  * literally instead of being interpreted as a regex pattern.
  */
@@ -84,24 +108,26 @@ export function useTranslations(): UseTranslationsReturn {
 
   /**
    * Translation function that supports:
+   * - Flat JSON keys containing dots (e.g., 'auth.login') matched as literal
+   *   own-properties of the translations object
    * - Dot notation for nested keys (e.g., 'messages.welcome')
    * - Laravel-style :placeholder replacements
    * - Returns the key if translation is not found
+   *
+   * Precedence: when both a literal dotted key and a nested path could match,
+   * the exact (flat) key match wins. Nested-path traversal is only used as a
+   * fallback when there is no exact match.
    */
   const __ = useCallback(
     (key: string, replacements?: Record<string, string | number>): string => {
-      const keys = key.split('.');
-      let value: unknown = translations;
-
-      for (const k of keys) {
-        if (value === undefined || value === null) break;
-        if (typeof value === 'object' && value !== null) {
-          value = (value as Record<string, unknown>)[k];
-        } else {
-          value = undefined;
-          break;
-        }
-      }
+      // Check for an exact (flat dotted) key match first so Laravel flat JSON
+      // translation files stay compatible (e.g. { "auth.login": "Login" }). Only
+      // fall back to dot-notation nested-path traversal for grouped PHP payloads
+      // when there is no exact match.
+      const value: unknown =
+        Object.prototype.hasOwnProperty.call(translations, key)
+          ? translations[key]
+          : resolveNested(translations, key.split('.'));
 
       // Return the key if translation not found or not a string
       if (typeof value !== 'string') return key;

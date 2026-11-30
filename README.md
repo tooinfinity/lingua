@@ -193,6 +193,18 @@ messages are fully typed and non-string leaves are rejected at compile time.
 Access nested values at runtime via `useTranslations().__('messages.greeting')`
 or by narrowing `LinguaProps['translations']`.
 
+### Flat JSON keys containing dots
+
+Laravel flat JSON translation files may use keys that contain dots, for example
+`{ "auth.login": "Login" }`. A key is first matched as a literal own-property
+of the translations object, so `useTranslations().__('auth.login')` resolves
+that flat value. Only when there is no exact match does dot-notation
+nested-path traversal apply (e.g. `__('messages.welcome')`).
+
+When both a literal dotted key and a nested path could match, the exact flat
+key takes precedence. Missing keys fall back to returning the key itself, and
+`:placeholder` replacements work the same way for both shapes.
+
 ---
 
 ## License

@@ -229,6 +229,66 @@ describe('useTranslations', () => {
     });
   });
 
+  describe('with flat JSON keys containing dots', () => {
+    it('resolves a flat JSON dotted key as a literal own-property', () => {
+      const { result } = renderHookWith(
+        linguaPageProps(
+          makeLingua({ translations: { 'auth.login': 'Login' } })
+        )
+      );
+      expect(result.current.__('auth.login')).toBe('Login');
+    });
+
+    it('keeps resolving nested translation groups with dot notation', () => {
+      const { result } = renderHookWith(linguaPageProps(makeLingua()));
+      expect(result.current.__('messages.welcome')).toBe('Welcome');
+      expect(result.current.__('nested.deep')).toBe('deep value');
+    });
+
+    it('gives the exact flat key precedence over a matching nested path', () => {
+      const { result } = renderHookWith(
+        linguaPageProps(
+          makeLingua({
+            translations: {
+              'auth.login': 'Flat value',
+              auth: { login: 'Nested value' },
+            },
+          })
+        )
+      );
+      expect(result.current.__('auth.login')).toBe('Flat value');
+    });
+
+    it('falls back to nested traversal when there is no exact flat match', () => {
+      const { result } = renderHookWith(
+        linguaPageProps(
+          makeLingua({ translations: { auth: { login: 'Nested value' } } })
+        )
+      );
+      expect(result.current.__('auth.login')).toBe('Nested value');
+    });
+
+    it('applies :placeholder replacements to a flat dotted key', () => {
+      const { result } = renderHookWith(
+        linguaPageProps(
+          makeLingua({ translations: { 'auth.login': 'Welcome :name' } })
+        )
+      );
+      expect(result.current.__('auth.login', { name: 'Jane' })).toBe(
+        'Welcome Jane'
+      );
+    });
+
+    it('returns the key when a flat dotted key is missing', () => {
+      const { result } = renderHookWith(
+        linguaPageProps(makeLingua())
+      );
+      expect(result.current.__('auth.does-not-exist')).toBe(
+        'auth.does-not-exist'
+      );
+    });
+  });
+
   describe('when Lingua page props are absent', () => {
     it('falls back to safe defaults', () => {
       const { result } = renderHookWith({});
