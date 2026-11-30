@@ -192,6 +192,21 @@ describe('translationGroup', function (): void {
     it('translationsFor throws for an invalid group', function (): void {
         $this->lingua->translationsFor(['auth', '../secret']);
     })->throws(InvalidTranslationGroupException::class);
+
+    it('does not load a group whose resolved path is outside the locale directory', function (): void {
+        $outsideFile = sys_get_temp_dir().'/lingua-path-traversal-test.php';
+        File::put($outsideFile, '<?php return ["leaked" => true];');
+
+        $symlink = $this->langPath.'/safe-link.php';
+        symlink($outsideFile, $symlink);
+
+        $translations = $this->lingua->translationGroup('safe-link');
+
+        expect($translations)->toBe([]);
+
+        File::delete($outsideFile);
+        File::delete($symlink);
+    });
 });
 
 describe('translationsFor', function (): void {
