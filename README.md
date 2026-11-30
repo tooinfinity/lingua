@@ -3,13 +3,23 @@
 [![Tests](https://github.com/tooinfinity/lingua/actions/workflows/tests.yml/badge.svg)](https://github.com/tooinfinity/lingua/actions/workflows/tests.yml)
 [![Formats](https://github.com/tooinfinity/lingua/actions/workflows/formats.yml/badge.svg)](https://github.com/tooinfinity/lingua/actions/workflows/formats.yml)
 [![PHP Version](https://img.shields.io/packagist/php-v/tooinfinity/lingua)](https://packagist.org/packages/tooinfinity/lingua)
-[![Laravel Version](https://img.shields.io/badge/Laravel-11.x%20%7C%2012.x-red.svg)](https://laravel.com)
+[![Laravel Version](https://img.shields.io/badge/Laravel-12.x%20%7C%2013.x-red.svg)](https://laravel.com)
 [![Latest Stable Version](https://img.shields.io/packagist/v/tooinfinity/lingua)](https://packagist.org/packages/tooinfinity/lingua)
 [![License](https://img.shields.io/packagist/l/tooinfinity/lingua)](LICENSE.md)
 
 > ⚠️ **Under Development**: This package is currently under active development and is not ready for production use.
 
 Share Laravel translations with your Inertia.js + React frontend.
+
+## Supported Versions
+
+| Package | Supported versions |
+|---------|--------------------|
+| Laravel | 12.x, 13.x |
+| Inertia.js (Laravel adapter) | 2.x, 3.x |
+| PHP | 8.4+ |
+
+Laravel 11 support was dropped in the 0.3.0 release to make room for Laravel 13 and Inertia 3. If you are still on Laravel 11, pin `tooinfinity/lingua` to `^0.2.0`.
 
 ## Quick Start
 
@@ -204,6 +214,37 @@ Lingua::translationGroup('auth');
 | POST | `/locale` | Switch locale |
 
 > **Note:** The route prefix can be configured via `config('lingua.routes.prefix')`.
+
+## Inertia Page-Prop Contract
+
+The `LinguaMiddleware` shares a single, framework-neutral payload under the `lingua` key of every Inertia page. This contract is the public boundary between the PHP package and any frontend adapter (React, Vue, or future adapters). It contains no React- or Vue-specific assumptions.
+
+The middleware shares the payload lazily via `Inertia::share('lingua', fn () => [...])`:
+
+```json
+{
+  "locale": "en",
+  "locales": ["en", "fr", "es"],
+  "translations": {
+    "messages": {
+      "welcome": "Welcome!",
+      "greeting": "Hello, :name!"
+    }
+  },
+  "direction": "ltr",
+  "isRtl": false
+}
+```
+
+| Property | Type | Description |
+|----------|------|-------------|
+| `locale` | `string` | The currently resolved locale |
+| `locales` | `string[]` | All configured supported locales |
+| `translations` | `object` | Translation groups keyed by group name (PHP driver) or a flat key map (JSON driver) |
+| `direction` | `'ltr' \| 'rtl'` | Text direction for the current locale |
+| `isRtl` | `boolean` | Whether the current locale is right-to-left |
+
+Frontend adapters consume this payload through Inertia's page props (e.g. `usePage<{ lingua?: LinguaProps }>()` in React). The PHP package does not depend on any frontend framework, so the same payload can be consumed by a Vue or other adapter without change.
 
 ## Translation File Formats
 

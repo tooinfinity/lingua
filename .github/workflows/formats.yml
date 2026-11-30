@@ -10,13 +10,20 @@ jobs:
     runs-on: ${{ matrix.os }}
 
     strategy:
-      fail-fast: true
+      fail-fast: false
       matrix:
         os: [ubuntu-latest]
         php: [8.4]
+        include:
+          - laravel-version: "12.*"
+            inertia-version: "2.*"
+            testbench-version: "10.*"
+          - laravel-version: "13.*"
+            inertia-version: "3.*"
+            testbench-version: "11.*"
         dependency-version: [prefer-lowest, prefer-stable]
 
-    name: Formats P${{ matrix.php }} - ${{ matrix.os }} - ${{ matrix.dependency-version }}
+    name: Formats P${{ matrix.php }} - L${{ matrix.laravel-version }} - ${{ matrix.os }} - ${{ matrix.dependency-version }}
 
     steps:
 
@@ -43,7 +50,12 @@ jobs:
         restore-keys: dependencies-php-${{ matrix.php }}-os-${{ matrix.os }}-version-${{ matrix.dependency-version }}-composer-
 
     - name: Install Composer dependencies
-      run: composer update --${{ matrix.dependency-version }} --no-interaction --prefer-dist
+      run: |
+        composer require --no-interaction --no-update "laravel/framework:${{ matrix.laravel-version }}"
+        composer require --no-interaction --no-update --dev \
+          "inertiajs/inertia-laravel:${{ matrix.inertia-version }}" \
+          "orchestra/testbench:${{ matrix.testbench-version }}"
+        composer update --${{ matrix.dependency-version }} --no-interaction --prefer-dist
 
     - name: Coding Style Checks
       run: composer test:lint
