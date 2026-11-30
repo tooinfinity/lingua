@@ -9,7 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **Inertia 3 compatibility** - Added `@inertiajs/react` 3.0+ to the supported peer dependency range while retaining support for 1.0+ and 2.0+
+- **Inertia 3 compatibility** - Added `@inertiajs/react` 3.0+ to the supported peer dependency range
+
+### Changed
+
+- Dropped support for `@inertiajs/react` 1.0+; supported range is now `^2.0.0 || ^3.0.0`
   - Note: Inertia 3 requires React 19 (per `@inertiajs/react` peer requirements)
 - CI matrix covering Node 18/20/22 against Inertia 2 + React 18 and Inertia 3 + React 19
 
