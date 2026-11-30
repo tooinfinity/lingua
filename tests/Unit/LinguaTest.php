@@ -46,6 +46,20 @@ describe('getLocale', function (): void {
 
         expect($this->lingua->getLocale())->toBe('pt');
     });
+
+    it('returns normalized default locale when default is hyphenated', function (): void {
+        config(['lingua.default' => 'en-US']);
+        config(['app.locale' => 'en']);
+
+        expect($this->lingua->getLocale())->toBe('en_US');
+    });
+
+    it('returns normalized app locale when default is null and app locale is hyphenated', function (): void {
+        config(['lingua.default' => null]);
+        config(['app.locale' => 'pt-BR']);
+
+        expect($this->lingua->getLocale())->toBe('pt_BR');
+    });
 });
 
 describe('setLocale', function (): void {
@@ -233,6 +247,12 @@ describe('supportedLocales', function (): void {
 
         expect($this->lingua->supportedLocales())->toBe([]);
     });
+
+    it('returns normalized locales when configured with hyphens', function (): void {
+        config(['lingua.locales' => ['en-US', 'pt-BR']]);
+
+        expect($this->lingua->supportedLocales())->toBe(['en_US', 'pt_BR']);
+    });
 });
 
 describe('translations', function (): void {
@@ -402,6 +422,56 @@ describe('translations', function (): void {
 
         expect($translations)->toHaveKey('messages')
             ->and($translations['messages']['test'])->toBe('Fallback Works');
+
+        // Cleanup
+        File::deleteDirectory(lang_path());
+    });
+});
+
+describe('fallback', function (): void {
+    it('loads PHP fallback translations from normalized default locale files', function (): void {
+        config([
+            'lingua.locales' => ['en_US', 'fr'],
+            'lingua.default' => 'en-US',
+        ]);
+
+        $defaultLangPath = lang_path('en_US');
+        File::ensureDirectoryExists($defaultLangPath);
+        File::put($defaultLangPath.'/messages.php', '<?php return ["welcome" => "Welcome!", "bye" => "Goodbye!"];');
+
+        $frLangPath = lang_path('fr');
+        File::ensureDirectoryExists($frLangPath);
+        File::put($frLangPath.'/messages.php', '<?php return ["welcome" => "Bienvenue!"];');
+
+        $this->lingua->setLocale('fr');
+
+        $translations = $this->lingua->translations();
+
+        expect($translations['messages']['welcome'])->toBe('Bienvenue!')
+            ->and($translations['messages']['bye'])->toBe('Goodbye!');
+
+        // Cleanup
+        File::deleteDirectory(lang_path());
+    });
+
+    it('loads JSON fallback translations from normalized default locale file', function (): void {
+        config([
+            'lingua.locales' => ['en_US', 'fr'],
+            'lingua.default' => 'en-US',
+            'lingua.translation_driver' => 'json',
+        ]);
+
+        $langPath = lang_path();
+        File::ensureDirectoryExists($langPath);
+        File::put($langPath.'/en_US.json', json_encode(['Welcome' => 'Welcome!', 'Bye' => 'Goodbye!']));
+        File::put($langPath.'/fr.json', json_encode(['Welcome' => 'Bienvenue!']));
+
+        $this->lingua->setLocale('fr');
+
+        $translations = $this->lingua->translations();
+
+        expect($translations['Welcome'])->toBe('Bienvenue!')
+            ->and($translations['Bye'])->toBe('Goodbye!');
 
         // Cleanup
         File::deleteDirectory(lang_path());
