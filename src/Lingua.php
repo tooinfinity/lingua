@@ -12,8 +12,10 @@ use Illuminate\Foundation\Application;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\File;
+use JsonException;
 use TooInfinity\Lingua\Contracts\LocaleResolverInterface;
 use TooInfinity\Lingua\Exceptions\InvalidTranslationGroupException;
+use TooInfinity\Lingua\Exceptions\MalformedTranslationFileException;
 use TooInfinity\Lingua\Exceptions\UnsupportedLocaleException;
 use TooInfinity\Lingua\Support\Resolvers\CookieResolver;
 use TooInfinity\Lingua\Support\Resolvers\SessionResolver;
@@ -476,8 +478,8 @@ final readonly class Lingua
      *
      * @return array<string, mixed>
      *
-     * @throws FileNotFoundException
      * @throws BindingResolutionException
+     * @throws MalformedTranslationFileException
      */
     private function loadJsonTranslations(): array
     {
@@ -489,7 +491,13 @@ final readonly class Lingua
     /**
      * Load JSON translations for a specific locale.
      *
+     * A missing file yields an empty translation set, while a malformed file
+     * is reported explicitly so configuration or syntax errors are not hidden.
+     *
      * @return array<string, mixed>
+     *
+     * @throws BindingResolutionException
+     * @throws MalformedTranslationFileException
      */
     private function loadJsonTranslationsForLocale(string $locale): array
     {
@@ -501,13 +509,29 @@ final readonly class Lingua
 
         $content = File::get($path);
 
-        /** @var array<string, mixed>|null $decoded */
-        $decoded = json_decode($content, true);
-
-        if (! is_array($decoded)) {
-            return [];
+        try {
+            $decoded = json_decode($content, true, 512, JSON_THROW_ON_ERROR);
+        } catch (JsonException $jsonException) {
+            throw new MalformedTranslationFileException($path, $jsonException->getMessage(), $jsonException->getCode(), $jsonException);
         }
 
+        if (! is_array($decoded)) {
+            throw new MalformedTranslationFileException(
+                $path,
+                'Expected a JSON object of translation key-value pairs.',
+            );
+        }
+
+        // A non-empty JSON array is not a valid translation payload shape,
+        // which is a flat object of key-value pairs.
+        if ($decoded !== [] && array_is_list($decoded)) {
+            throw new MalformedTranslationFileException(
+                $path,
+                'Expected a JSON object of translation key-value pairs, but a JSON array was found.',
+            );
+        }
+
+        /** @var array<string, mixed> $decoded */
         return $decoded;
     }
 

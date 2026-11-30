@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\File;
 use TooInfinity\Lingua\Contracts\LocaleResolverInterface;
+use TooInfinity\Lingua\Exceptions\MalformedTranslationFileException;
 use TooInfinity\Lingua\Exceptions\UnsupportedLocaleException;
 use TooInfinity\Lingua\Lingua;
 
@@ -379,16 +380,61 @@ describe('translations', function (): void {
         File::deleteDirectory(lang_path());
     });
 
-    it('returns empty array for invalid json content', function (): void {
+    it('throws for malformed json content identifying the translation file', function (): void {
         config(['lingua.translation_driver' => 'json']);
 
         $langPath = lang_path();
         File::ensureDirectoryExists($langPath);
         File::put($langPath.'/en.json', 'invalid json content');
 
+        expect(fn () => $this->lingua->translations())
+            ->toThrow(
+                MalformedTranslationFileException::class,
+                'Malformed translation file "'.$langPath.'/en.json":',
+            );
+
+        // Cleanup
+        File::deleteDirectory(lang_path());
+    });
+
+    it('returns empty array for a valid empty json object', function (): void {
+        config(['lingua.translation_driver' => 'json']);
+
+        $langPath = lang_path();
+        File::ensureDirectoryExists($langPath);
+        File::put($langPath.'/en.json', '{}');
+
         $translations = $this->lingua->translations();
 
         expect($translations)->toBe([]);
+
+        // Cleanup
+        File::deleteDirectory(lang_path());
+    });
+
+    it('throws for a json array payload instead of a key-value object', function (): void {
+        config(['lingua.translation_driver' => 'json']);
+
+        $langPath = lang_path();
+        File::ensureDirectoryExists($langPath);
+        File::put($langPath.'/en.json', json_encode(['Hello', 'World']));
+
+        expect(fn () => $this->lingua->translations())
+            ->toThrow(MalformedTranslationFileException::class);
+
+        // Cleanup
+        File::deleteDirectory(lang_path());
+    });
+
+    it('throws for a scalar json value instead of a key-value object', function (): void {
+        config(['lingua.translation_driver' => 'json']);
+
+        $langPath = lang_path();
+        File::ensureDirectoryExists($langPath);
+        File::put($langPath.'/en.json', '42');
+
+        expect(fn () => $this->lingua->translations())
+            ->toThrow(MalformedTranslationFileException::class);
 
         // Cleanup
         File::deleteDirectory(lang_path());
