@@ -13,13 +13,17 @@ use function Laravel\Prompts\spin;
 
 /**
  * Artisan command to install Lingua package resources.
+ *
+ * The core installer only handles Laravel-side setup (publishing configuration).
+ * Framework-specific adapters (e.g. React) are installed explicitly via the
+ * `--adapter` option so the core package never forces a frontend dependency.
  */
 final class InstallCommand extends Command
 {
     /**
      * The name and signature of the console command.
      */
-    protected $signature = 'lingua:install';
+    protected $signature = 'lingua:install {--adapter= : Install a frontend adapter (e.g. react)}';
 
     /**
      * The console command description.
@@ -35,7 +39,7 @@ final class InstallCommand extends Command
             return self::FAILURE;
         }
 
-        if (! $this->installNpmPackage()) {
+        if (! $this->installAdapter()) {
             return self::FAILURE;
         }
 
@@ -69,9 +73,29 @@ final class InstallCommand extends Command
     }
 
     /**
+     * Install the requested frontend adapter, if any.
+     */
+    private function installAdapter(): bool
+    {
+        $adapter = $this->option('adapter');
+
+        if ($adapter === null || $adapter === 'none') {
+            return true;
+        }
+
+        if ($adapter !== 'react') {
+            error('Unsupported adapter. Supported adapters: react.');
+
+            return false;
+        }
+
+        return $this->installReactAdapter();
+    }
+
+    /**
      * Install the @tooinfinity/lingua-react npm package.
      */
-    private function installNpmPackage(): bool
+    private function installReactAdapter(): bool
     {
         info('Detecting package manager...');
 

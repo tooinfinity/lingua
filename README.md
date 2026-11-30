@@ -22,14 +22,27 @@ Laravel 11 support was dropped in the 0.3.0 release to make room for Laravel 13 
 
 ## Quick Start
 
-### 1. Install
+### 1. Install the Laravel package
 
 ```bash
 composer require tooinfinity/lingua
 php artisan lingua:install
 ```
 
-This installs the Laravel package, publishes the config, and installs the React package (`@tooinfinity/lingua-react`).
+This installs the Laravel package and publishes its configuration. It does **not** install a frontend framework.
+
+### 2. Install a frontend adapter (optional)
+
+Lingua is frontend-agnostic. Choose an adapter that matches your frontend stack and install it explicitly:
+
+```bash
+# React (Inertia.js)
+php artisan lingua:install --adapter=react
+```
+
+This installs `@tooinfinity/lingua-react` using your detected package manager (npm, yarn, pnpm, or bun).
+
+If your application does not use a frontend adapter, skip this step — the core package works on its own.
 
 ### 2. Configure Locales
 
@@ -100,6 +113,33 @@ function Welcome() {
     );
 }
 ```
+
+## Frontend Adapters
+
+The `lingua` core package owns locale resolution, translation loading, and the shared Inertia payload contract. It is intentionally framework-neutral, so installing it never requires React or any other frontend framework.
+
+Framework-specific behavior lives in separate adapters:
+
+| Adapter | Package | Install command |
+|---------|---------|-----------------|
+| React (Inertia.js) | `@tooinfinity/lingua-react` | `php artisan lingua:install --adapter=react` |
+
+To use a React frontend:
+
+1. Install the adapter: `php artisan lingua:install --adapter=react`
+2. Import and use the hook from `@tooinfinity/lingua-react` (see "Use in React" above).
+
+The Inertia page-prop contract shared by `LinguaMiddleware` contains no React- or Vue-specific assumptions, so the same payload can be consumed by any future adapter without changing the PHP package.
+
+### Upgrading from a previous version
+
+Earlier versions of Lingua installed `@tooinfinity/lingua-react` unconditionally as part of `php artisan lingua:install`. If your existing application relies on that behavior, run the install command with the React adapter explicitly:
+
+```bash
+php artisan lingua:install --adapter=react
+```
+
+This preserves the previous React installation workflow while keeping the core package free of frontend dependencies.
 
 ## Locale Switching
 

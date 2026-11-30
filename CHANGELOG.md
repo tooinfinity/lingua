@@ -6,6 +6,9 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+- **Install Command** (`php artisan lingua:install`) no longer installs `@tooinfinity/lingua-react` unconditionally. The core installer now only publishes the Laravel configuration. Install the React adapter explicitly with `php artisan lingua:install --adapter=react`.
+
 ### Fixed
 - **JSON translation loader** - Malformed JSON translation files are now reported via `MalformedTranslationFileException` (identifying the file and parse error) instead of being silently treated as an empty translation set. Missing files still return an empty set and valid empty objects load as expected.
 
