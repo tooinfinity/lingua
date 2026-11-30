@@ -206,6 +206,11 @@ final readonly class Lingua
     /**
      * Load a single translation group.
      *
+     * When the JSON driver is configured, groups are not applicable because JSON
+     * translations are stored in a single flat file (lang/{locale}.json). An
+     * empty array is returned rather than silently reading PHP translation
+     * files, keeping lazy and eager access consistent with the configured driver.
+     *
      * @return array<string, mixed>
      *
      * @throws BindingResolutionException
@@ -213,6 +218,15 @@ final readonly class Lingua
     public function translationGroup(string $group): array
     {
         $locale = $this->getLocale();
+
+        /** @var string $driver */
+        $driver = $this->app->make(ConfigRepository::class)->get('lingua.translation_driver', 'php');
+
+        // JSON translations use a single flat file and have no concept of
+        // groups. Return an empty array instead of silently reading PHP files.
+        if ($driver === 'json') {
+            return [];
+        }
 
         $translations = $this->loadPhpTranslationGroup($locale, $group);
 
