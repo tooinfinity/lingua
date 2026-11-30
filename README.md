@@ -102,7 +102,10 @@ function LocaleSwitcher() {
   const { locale, locales } = useTranslations();
 
   const switchLocale = (newLocale: string) => {
-    router.post('/lingua/locale', { locale: newLocale });
+    // Laravel Lingua registers the locale-switch route with no prefix by
+    // default, so the endpoint is `/locale`. If you configured a custom route
+    // prefix (e.g. `lingua`), use `/<prefix>/locale` instead (e.g. `/lingua/locale`).
+    router.post('/locale', { locale: newLocale });
   };
 
   return (
