@@ -328,4 +328,98 @@ describe('translations with json driver', function (): void {
             'Welcome' => 'Bienvenue!',
         ]);
     });
+
+    describe('translationGroup with json driver', function (): void {
+        it('returns empty array since json format has no groups', function (): void {
+            config(['lingua.translation_driver' => 'json']);
+
+            File::put(lang_path('en.json'), json_encode([
+                'Welcome' => 'Welcome!',
+                'auth.login' => 'Login',
+            ]));
+
+            // A PHP group file also exists; it must not be read implicitly.
+            File::put(lang_path('en').'/auth.php', '<?php return ["login" => "PHP Login"];');
+
+            $translations = $this->lingua->translationGroup('auth');
+
+            expect($translations)->toBe([]);
+        });
+
+        it('does not apply php fallback when a json group is requested', function (): void {
+            config([
+                'lingua.translation_driver' => 'json',
+                'lingua.locales' => ['en', 'fr'],
+                'lingua.default' => 'en',
+            ]);
+
+            File::put(lang_path('en.json'), json_encode([
+                'Welcome' => 'Welcome!',
+            ]));
+            File::put(lang_path('fr.json'), json_encode([
+                'Welcome' => 'Bienvenue!',
+            ]));
+            // PHP fallback group file for the default locale must be ignored.
+            File::put(lang_path('en').'/auth.php', '<?php return ["login" => "PHP Login"];');
+
+            $this->lingua->setLocale('fr');
+
+            $translations = $this->lingua->translationGroup('auth');
+
+            expect($translations)->toBe([]);
+        });
+
+        it('keeps eager and lazy access consistent for json driver', function (): void {
+            config(['lingua.translation_driver' => 'json']);
+
+            File::put(lang_path('en.json'), json_encode([
+                'Welcome' => 'Welcome!',
+                'auth.login' => 'Login',
+            ]));
+
+            $eager = $this->lingua->translations();
+            $lazy = $this->lingua->translationGroup('auth');
+
+            expect($eager)->toBe([
+                'Welcome' => 'Welcome!',
+                'auth.login' => 'Login',
+            ]);
+            expect($lazy)->toBe([]);
+        });
+    });
+
+    describe('translationsFor with json driver', function (): void {
+        it('returns empty array since json format has no groups', function (): void {
+            config(['lingua.translation_driver' => 'json']);
+
+            File::put(lang_path('en.json'), json_encode([
+                'Welcome' => 'Welcome!',
+            ]));
+            File::put(lang_path('en').'/auth.php', '<?php return ["login" => "PHP Login"];');
+
+            $translations = $this->lingua->translationsFor(['auth']);
+
+            expect($translations)->toBe([]);
+        });
+    });
+
+    describe('translationGroup with php driver', function (): void {
+        it('retains php group loading and fallback behavior', function (): void {
+            config([
+                'lingua.translation_driver' => 'php',
+                'lingua.locales' => ['en', 'fr'],
+                'lingua.default' => 'en',
+            ]);
+
+            File::ensureDirectoryExists(lang_path('fr'));
+            File::put(lang_path('fr').'/auth.php', '<?php return ["login" => "Connexion"];');
+
+            $this->lingua->setLocale('fr');
+
+            $translations = $this->lingua->translationGroup('auth');
+
+            expect($translations['login'])->toBe('Connexion')
+                ->and($translations['logout'])->toBe('Logout');
+        });
+    });
 });
