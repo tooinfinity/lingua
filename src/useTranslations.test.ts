@@ -1,5 +1,60 @@
-import { describe, expect, it } from 'vitest';
-import { applyReplacements } from './useTranslations';
+import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { renderHook } from '@testing-library/react';
+import type { LinguaProps } from './types';
+import { applyReplacements, useTranslations } from './useTranslations';
+import { usePage } from '@inertiajs/react';
+
+/**
+ * Mutable stand-in for the Inertia page object returned by the mocked
+ * `usePage`. Tests mutate it directly so `usePage` observes new props on
+ * re-render without coupling the tests to the hook's internals.
+ */
+const currentPage = vi.hoisted(() => ({ props: {} as Record<string, unknown> }));
+
+vi.mock('@inertiajs/react', () => {
+  return {
+    // `usePage` always returns a page object with a `props` property.
+    usePage: (vi.fn(() => ({ props: currentPage.props })) as unknown) as typeof usePage,
+    __esModule: true,
+  };
+});
+
+/**
+ * Render the hook with the given Inertia page props.
+ */
+const renderHookWith = (pageProps: Record<string, unknown>) => {
+  currentPage.props = pageProps;
+  return renderHook(() => useTranslations());
+};
+
+/**
+ * Build a Lingua payload matching the documented PHP-to-Inertia contract.
+ */
+const makeLingua = (overrides: Partial<LinguaProps> = {}): LinguaProps => ({
+  locale: 'en',
+  locales: ['en', 'fr', 'ar'],
+  translations: {
+    messages: {
+      welcome: 'Welcome',
+      greeting: 'Hello :name',
+      repeated: ':name and :name',
+      special: 'v: :ver.sion',
+      dollars: 'val: :val',
+    },
+    nested: {
+      deep: 'deep value',
+    },
+    objects: {
+      config: { enabled: true },
+    },
+  },
+  direction: 'ltr',
+  isRtl: false,
+  ...overrides,
+});
+
+const linguaPageProps = (lingua?: LinguaProps): Record<string, unknown> =>
+  lingua === undefined ? {} : { lingua };
 
 describe('applyReplacements (literal-safe placeholder interpolation)', () => {
   it('replaces a basic :name placeholder', () => {
@@ -82,5 +137,142 @@ describe('applyReplacements (literal-safe placeholder interpolation)', () => {
 
   it('does not interpret replacement tokens even when the placeholder appears multiple times', () => {
     expect(applyReplacements(':val :val', { val: '$&' })).toBe('$& $&');
+  });
+});
+
+describe('useTranslations', () => {
+  beforeEach(() => {
+    currentPage.props = {};
+  });
+
+  describe('with complete Lingua page props', () => {
+    it('looks up a simple translation by key', () => {
+      const { result } = renderHookWith(linguaPageProps(makeLingua()));
+      expect(result.current.__('messages.welcome')).toBe('Welcome');
+    });
+
+    it('looks up a nested translation with dot notation', () => {
+      const { result } = renderHookWith(linguaPageProps(makeLingua()));
+      expect(result.current.__('nested.deep')).toBe('deep value');
+    });
+
+    it('exposes locale information from the payload', () => {
+      const { result } = renderHookWith(
+        linguaPageProps(makeLingua({ locale: 'ar', direction: 'rtl', isRtl: true }))
+      );
+      expect(result.current.locale).toBe('ar');
+      expect(result.current.locales).toEqual(['en', 'fr', 'ar']);
+      expect(result.current.direction).toBe('rtl');
+      expect(result.current.isRtl).toBe(true);
+    });
+
+    it('exposes the raw translations object', () => {
+      const lingua = makeLingua();
+      const { result } = renderHookWith(linguaPageProps(lingua));
+      expect(result.current.translations).toBe(lingua.translations);
+    });
+
+    it('applies :placeholder replacements through __', () => {
+      const { result } = renderHookWith(linguaPageProps(makeLingua()));
+      expect(result.current.__('messages.greeting', { name: 'Jane' })).toBe(
+        'Hello Jane'
+      );
+    });
+
+    it('replaces repeated occurrences of the same placeholder', () => {
+      const { result } = renderHookWith(linguaPageProps(makeLingua()));
+      expect(result.current.__('messages.repeated', { name: 'Jane' })).toBe(
+        'Jane and Jane'
+      );
+    });
+
+    it('treats placeholder keys containing dots literally', () => {
+      const { result } = renderHookWith(
+        linguaPageProps(
+          makeLingua({ translations: { messages: { special: 'v: :ver.sion' } } })
+        )
+      );
+      expect(result.current.__('messages.special', { 'ver.sion': '1.3.0' })).toBe(
+        'v: 1.3.0'
+      );
+    });
+
+    it('inserts replacement values containing $ literally', () => {
+      const { result } = renderHookWith(
+        linguaPageProps(
+          makeLingua({ translations: { messages: { dollars: 'val: :val' } } })
+        )
+      );
+      expect(result.current.__('messages.dollars', { val: '$&' })).toBe('val: $&');
+    });
+
+    it('returns the key when the translation is missing (adapter fallback)', () => {
+      const { result } = renderHookWith(linguaPageProps(makeLingua()));
+      expect(result.current.__('messages.does-not-exist')).toBe(
+        'messages.does-not-exist'
+      );
+      expect(result.current.__('pages.missing')).toBe('pages.missing');
+    });
+
+    it('returns the key when the resolved value is not a string', () => {
+      const { result } = renderHookWith(linguaPageProps(makeLingua()));
+      expect(result.current.__('objects.config')).toBe('objects.config');
+    });
+  });
+
+  describe('when Lingua page props are absent', () => {
+    it('falls back to safe defaults', () => {
+      const { result } = renderHookWith({});
+      expect(result.current.__('anything')).toBe('anything');
+      expect(result.current.locale).toBe('en');
+      expect(result.current.locales).toEqual(['en']);
+      expect(result.current.direction).toBe('ltr');
+      expect(result.current.isRtl).toBe(false);
+      expect(result.current.translations).toEqual({});
+    });
+
+    it('handles page props without a lingua key', () => {
+      const { result } = renderHookWith({ other: 'stuff' });
+      expect(result.current.__('messages.welcome')).toBe('messages.welcome');
+      expect(result.current.locale).toBe('en');
+    });
+  });
+
+  describe('when Lingua page props are incomplete', () => {
+    it('defaults missing fields while honoring present ones', () => {
+      const { result } = renderHookWith(
+        linguaPageProps(makeLingua({ locale: 'de', locales: undefined }))
+      );
+      expect(result.current.locale).toBe('de');
+      expect(result.current.locales).toEqual(['en']);
+      expect(result.current.direction).toBe('ltr');
+      expect(result.current.isRtl).toBe(false);
+    });
+  });
+
+  describe('when Inertia page props change', () => {
+    it('reflects updated translations and locale on re-render', () => {
+      const initial = linguaPageProps(
+        makeLingua({ locale: 'en', translations: { messages: { welcome: 'Welcome' } } })
+      );
+      const updated = linguaPageProps(
+        makeLingua({
+          locale: 'fr',
+          translations: { messages: { welcome: 'Bienvenue' } },
+        })
+      );
+
+      const { result, rerender } = renderHookWith(initial);
+      expect(result.current.__('messages.welcome')).toBe('Welcome');
+      expect(result.current.locale).toBe('en');
+
+      currentPage.props = updated;
+      rerender();
+
+      expect(result.current.__('messages.welcome')).toBe('Bienvenue');
+      expect(result.current.locale).toBe('fr');
+      // Keys that are no longer present fall back to their key.
+      expect(result.current.__('messages.greeting')).toBe('messages.greeting');
+    });
   });
 });
