@@ -3,6 +3,41 @@ import { useCallback, useMemo } from 'react';
 import type { LinguaProps, TranslateFunction } from './types';
 
 /**
+ * Escape regular-expression metacharacters so a placeholder key is matched
+ * literally instead of being interpreted as a regex pattern.
+ */
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/**
+ * Insert a replacement value literally, without interpreting `$&`, `$'`,
+ * backreferences, backslashes or other `String.prototype.replace`
+ * replacement tokens.
+ */
+function literalReplacement(value: string): (match: string) => string {
+  return () => value;
+}
+
+/**
+ * Apply Laravel-style `:placeholder` replacements to a translation string,
+ * matching placeholder keys literally and inserting replacement values
+ * literally (no regex-metacharacter interpretation, no replacement-token
+ * interpretation).
+ */
+export function applyReplacements(
+  value: string,
+  replacements?: Record<string, string | number>
+): string {
+  if (!replacements) return value;
+  return Object.entries(replacements).reduce(
+    (str, [k, v]) =>
+      str.replace(new RegExp(`:${escapeRegExp(k)}`, 'g'), literalReplacement(String(v))),
+    value
+  );
+}
+
+/**
  * Hook return type for useTranslations
  */
 export interface UseTranslationsReturn {
@@ -73,10 +108,7 @@ export function useTranslations(): UseTranslationsReturn {
 
       // Apply Laravel-style :placeholder replacements
       if (replacements) {
-        return Object.entries(replacements).reduce(
-          (str, [k, v]) => str.replace(new RegExp(`:${k}`, 'g'), String(v)),
-          value
-        );
+        return applyReplacements(value, replacements);
       }
 
       return value;
