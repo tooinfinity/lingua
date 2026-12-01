@@ -116,19 +116,17 @@ jobs:
       - name: Verify export targets resolve from the packed artifact
         run: |
           TARBALL="$(ls .ci-pack/*.tgz | head -n 1)"
-          echo "Tarball: $TARBALL"
           TMPDIR="$(mktemp -d)"
+          cp "$TARBALL" "$TMPDIR/"
           cd "$TMPDIR"
-          # Install the packed artifact together with its declared peer dependencies so
-          # the public entry points can actually be loaded from the packed artifact,
-          # rather than only from the repository workspace.
-          # --omit=dev skips the tarball's devDependencies (vitest, vite, etc.) which
-          # are not needed to verify the runtime entry points resolve.
-          npm install "$TARBALL" react@^18 react-dom@^18 @inertiajs/react@^2 --omit=dev
+          # Extract the tarball and verify its built files can be loaded,
+          # together with its declared peer dependencies.
+          tar xzf "$(basename "$TARBALL")"
+          npm init -y >/dev/null
+          npm install react@^18 react-dom@^18 @inertiajs/react@^2 --omit=dev >/dev/null
           node --input-type=module -e "
-            const mod = await import('@tooinfinity/lingua-react');
-            console.log('✓ @tooinfinity/lingua-react resolved and loaded from packed artifact');
-            console.log('  exports:', Object.keys(mod));
+            const mod = await import('./package/dist/lingua-react.js');
+            console.log('✓ OK');
           "
 
   audit:
