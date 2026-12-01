@@ -118,23 +118,19 @@ jobs:
           TARBALL="$(ls .ci-pack/*.tgz | head -n 1)"
           echo "Tarball: $TARBALL"
           TMPDIR="$(mktemp -d)"
-          echo "TMPDIR: $TMPDIR"
           cd "$TMPDIR"
-          echo "In tmpdir: $(pwd)"
-          npm init -y || echo "FAILED: npm init -y (exit $?)"
-          echo "npm init done"
+          npm init -y
           # Install the packed artifact together with its declared peer dependencies so
           # the public entry points can actually be loaded from the packed artifact,
           # rather than only from the repository workspace.
           # --omit=dev skips the tarball's devDependencies (vitest, vite, etc.) which
           # are not needed to verify the runtime entry points resolve.
-          npm install "$TARBALL" react@^18 react-dom@^18 @inertiajs/react@^2 --omit=dev || echo "FAILED: npm install (exit $?)"
-          echo "npm install done"
+          npm install "$TARBALL" react@^18 react-dom@^18 @inertiajs/react@^2 --omit=dev
           node --input-type=module -e "
             const mod = await import('@tooinfinity/lingua-react');
             console.log('✓ @tooinfinity/lingua-react resolved and loaded from packed artifact');
             console.log('  exports:', Object.keys(mod));
-          " || echo "FAILED: node import (exit $?)"
+          "
           echo "node import done"
 
   audit:
