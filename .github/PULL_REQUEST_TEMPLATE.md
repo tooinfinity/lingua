@@ -31,3 +31,18 @@ Fixes # (issue)
 - [ ] I have made corresponding changes to the documentation
 - [ ] My change generates no new warnings
 - [ ] I have added tests that prove my fix is effective or that my feature works
+
+## Public API Compatibility
+
+<!--- Select exactly one option below. Reviewers must verify the selected classification. -->
+
+- [ ] No public API changes.
+- [ ] Backward-compatible public API addition (MINOR release).
+- [ ] Backward-compatible bug fix (PATCH release).
+- [ ] Breaking public API change (MAJOR release required).
+
+### If breaking:
+
+- [ ] Migration guidance provided (removed APIs, replacement APIs, required code changes).
+- [ ] Changelog documents the change in a "Breaking Changes" section.
+- [ ] Correct major version release planned.
