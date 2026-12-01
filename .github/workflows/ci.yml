@@ -119,13 +119,14 @@ jobs:
           echo "Tarball: $TARBALL"
           TMPDIR="$(mktemp -d)"
           cd "$TMPDIR"
-          # Extract the tarball and verify its built files can be imported,
-          # together with its declared peer dependencies.
-          tar xzf "$TARBALL"
-          npm init -y
-          npm install react@^18 react-dom@^18 @inertiajs/react@^2 --omit=dev
+          # Install the packed artifact together with its declared peer dependencies so
+          # the public entry points can actually be loaded from the packed artifact,
+          # rather than only from the repository workspace.
+          # --omit=dev skips the tarball's devDependencies (vitest, vite, etc.) which
+          # are not needed to verify the runtime entry points resolve.
+          npm install "$TARBALL" react@^18 react-dom@^18 @inertiajs/react@^2 --omit=dev
           node --input-type=module -e "
-            const mod = await import('./package/dist/lingua-react.js');
+            const mod = await import('@tooinfinity/lingua-react');
             console.log('✓ @tooinfinity/lingua-react resolved and loaded from packed artifact');
             console.log('  exports:', Object.keys(mod));
           "
