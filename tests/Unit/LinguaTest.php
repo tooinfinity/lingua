@@ -412,6 +412,20 @@ describe('translations', function (): void {
         File::deleteDirectory(lang_path());
     });
 
+    it('throws for an empty json array payload instead of a key-value object', function (): void {
+        config(['lingua.translation_driver' => 'json']);
+
+        $langPath = lang_path();
+        File::ensureDirectoryExists($langPath);
+        File::put($langPath.'/en.json', '[]');
+
+        expect(fn () => $this->lingua->translations())
+            ->toThrow(MalformedTranslationFileException::class);
+
+        // Cleanup
+        File::deleteDirectory(lang_path());
+    });
+
     it('throws for a json array payload instead of a key-value object', function (): void {
         config(['lingua.translation_driver' => 'json']);
 
