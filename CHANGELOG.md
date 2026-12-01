@@ -17,6 +17,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Note: Inertia 3 requires React 19 (per `@inertiajs/react` peer requirements)
 - CI matrix covering Node 18/20/22 against Inertia 2 + React 18 and Inertia 3 + React 19
 
+### Breaking Changes
+
+- Removed the following previously-public exports that were available in `v1.2.0`:
+  - `LinguaProvider` — React context provider for global translation state
+  - `LocaleSwitcher` — pre-built accessible locale-switcher component
+  - `useLazyTranslations` hook — automatic lazy loading with loading states
+  - `fetchTranslationGroup(group)`, `fetchTranslationGroups(groups)`, `fetchAvailableGroups()`, `createLazyLoader(options)` — low-level lazy-loading functions
+  - CSRF helpers (`getCSRFToken()` and related options)
+  - TypeScript types: `LinguaContextValue`, `LinguaProviderProps`, `UseLazyTranslationsOptions`, `UseLazyTranslationsReturn`, `TranslationGroupResponse`, `TranslationsResponse`, `AvailableGroupsResponse`, `LazyLoadOptions`, `LocaleSwitcherProps`
+
+  Migration guidance: replace `LinguaProvider` + `useLazyTranslations` with per-route translation groups loaded via Laravel middleware-group lazy loading, and replace `LocaleSwitcher` with the hand-rolled locale-switcher example documented in the README. The package now exposes only the `useTranslations`-based API (`useTranslations()`, `__()`, `locale`, `locales`).
+
 ## [1.2.0] - 2026-01-21
 
 ### Added
