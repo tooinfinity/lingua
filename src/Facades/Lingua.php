@@ -16,7 +16,6 @@ use TooInfinity\Lingua\Lingua as LinguaService;
  * @method static array<string, mixed> translationsFor(array<string> $groups)
  * @method static array<string, mixed> translationGroup(string $group)
  * @method static array<string> availableGroups()
- * @method static bool isLazyLoadingEnabled()
  * @method static bool isRtl(?string $locale = null)
  * @method static array<string> getRtlLocales()
  * @method static string getDirection(?string $locale = null)
