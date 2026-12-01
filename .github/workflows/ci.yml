@@ -44,10 +44,10 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@900f2210b1d28bbbd0bd22d17926b9e224e8f231 # v6
+        uses: tooinfinity/checkout@900f2210b1d28bbbd0bd22d17926b9e224e8f231 # v6
 
       - name: Setup Node.js ${{ matrix.node-version }}
-        uses: actions/setup-node@ad1b57eb8159e2fd3cc753317dd4a4016287218f # v6
+        uses: tooinfinity/setup-node@ad1b57eb8159e2fd3cc753317dd4a4016287218f # v6
         with:
           node-version: ${{ matrix.node-version }}
           cache: 'npm'
@@ -72,10 +72,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
-        uses: actions/checkout@900f2210b1d28bbbd0bd22d17926b9e224e8f231 # v6
+        uses: tooinfinity/checkout@900f2210b1d28bbbd0bd22d17926b9e224e8f231 # v6
 
       - name: Setup Node.js
-        uses: actions/setup-node@ad1b57eb8159e2fd3cc753317dd4a4016287218f # v6
+        uses: tooinfinity/setup-node@ad1b57eb8159e2fd3cc753317dd4a4016287218f # v6
         with:
           node-version: 20
           cache: 'npm'
@@ -131,10 +131,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
-        uses: actions/checkout@900f2210b1d28bbbd0bd22d17926b9e224e8f231 # v6
+        uses: tooinfinity/checkout@900f2210b1d28bbbd0bd22d17926b9e224e8f231 # v6
 
       - name: Setup Node.js
-        uses: actions/setup-node@ad1b57eb8159e2fd3cc753317dd4a4016287218f # v6
+        uses: tooinfinity/setup-node@ad1b57eb8159e2fd3cc753317dd4a4016287218f # v6
         with:
           node-version: 20
           cache: 'npm'
