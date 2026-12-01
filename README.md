@@ -8,29 +8,66 @@ React bindings for [Laravel Lingua](https://github.com/tooinfinity/lingua) - sea
 
 ## Table of Contents
 
-- [Installation](#installation)
-- [Quick Start](#quick-start)
-- [Basic Usage](#basic-usage)
-- [API Reference](#api-reference)
+- [Installation and compatibility](#installation-and-compatibility)
+- [Quick start](#quick-start)
+- [Translation API](#translation-api)
+  - [The `__()` translation function](#the---translation-function)
+  - [Namespaces and translation groups](#namespaces-and-translation-groups)
+  - [Flat JSON keys containing dots](#flat-json-keys-containing-dots)
+  - [Missing keys and fallback behavior](#missing-keys-and-fallback-behavior)
+- [Interpolation](#interpolation)
 - [TypeScript](#typescript)
+- [Locale switching and RTL](#locale-switching-and-rtl)
+- [Troubleshooting and integration](#troubleshooting-and-integration)
+- [API reference](#api-reference)
+- [License](#license)
+- [Continuous integration](#continuous-integration)
 
 ---
 
-## Installation
+## Installation and compatibility
+
+### Prerequisites
+
+- **Node.js** `>=18.0.0` (declared in `engines.node`; actively supported LTS releases are tested in CI)
+- **React** `^18.0.0 || ^19.0.0` and **React DOM** `^18.0.0 || ^19.0.0`
+- **@inertiajs/react** `^2.0.0 || ^3.0.0`
+  - Inertia 3 requires React 19
+- **Laravel Lingua** (PHP package) installed and configured on the backend
+
+The adapter declares no runtime dependencies of its own. React, React DOM, and `@inertiajs/react` are peer dependencies that your application must provide.
+
+### Install the adapter
 
 ```bash
 npm install @tooinfinity/lingua-react
 ```
 
-**Requirements:**
-- React 18+ or 19+
-- @inertiajs/react 2.0+ or 3.0+
-  - Note: Inertia 3 requires React 19
-- Laravel Lingua (PHP package) installed on backend
+### Backend setup (Laravel Lingua)
+
+The React adapter reads translations that Laravel Lingua exposes through Inertia shared props. Install and configure the Laravel core package first, then make sure the `lingua` payload is shared with your Inertia pages.
+
+See the [Laravel Lingua installation and configuration guide](https://github.com/tooinfinity/lingua) for backend setup, translation loading, group registration, and the locale-switch route.
+
+### Expected Inertia shared props
+
+Laravel Lingua shares a `lingua` object on each Inertia page. The adapter reads it from `usePage()`:
+
+```ts
+interface LinguaProps {
+  locale: string;
+  locales: string[];
+  translations: Record<string, TranslationValue>;
+  direction: 'ltr' | 'rtl';
+  isRtl: boolean;
+}
+```
+
+Consumers do not need to construct this object; the Laravel core package populates it. If `lingua` is absent, the adapter falls back to safe defaults (see [Missing keys and fallback behavior](#missing-keys-and-fallback-behavior)).
 
 ---
 
-## Quick Start
+## Quick start
 
 ### Use translations in any component
 
@@ -44,13 +81,15 @@ function Welcome() {
 }
 ```
 
-**That's it!** Your Laravel translations are now available in React.
+That's it. Your Laravel translations, exposed through Inertia shared props, are now available in React.
 
 ---
 
-## Basic Usage
+## Translation API
 
-### The `__()` Translation Function
+### The `__()` translation function
+
+`useTranslations()` returns a translation function named `__` (Laravel convention). Call it with a dot-separated key and an optional replacements object:
 
 ```tsx
 import { useTranslations } from '@tooinfinity/lingua-react';
@@ -60,39 +99,253 @@ function MyComponent() {
 
   return (
     <div>
-      {/* Simple key */}
+      {/* Simple key (nested group) */}
       <h1>{__('messages.welcome')}</h1>
-      
-      {/* With placeholder replacement (Laravel :placeholder syntax) */}
+
+      {/* With :placeholder replacement */}
       <p>{__('messages.greeting', { name: 'John' })}</p>
-      
-      {/* Returns the key if translation not found */}
+
+      {/* Missing key returns the key itself */}
       <span>{__('unknown.key')}</span> {/* Output: "unknown.key" */}
     </div>
   );
 }
 ```
 
-### Access Locale Information
+#### Key lookup precedence
 
-```tsx
-import { useTranslations } from '@tooinfinity/lingua-react';
+1. **Exact flat-key match first** — if the key exists as a literal own-property of the translations object (for example `{ "auth.login": "Login" }` from a Laravel flat JSON file), that value is returned.
+2. **Dot-notation nested traversal** — otherwise the key is split on `.` and traversed as a nested path (for example `messages.welcome` resolves `translations.messages.welcome`).
+3. **Fallback** — when there is no exact match and no nested path, or the resolved value is not a string, the key itself is returned.
 
-function LanguageInfo() {
-  const { locale, locales, direction, isRtl } = useTranslations();
+When both a literal dotted key and a nested path could match, the exact flat key wins.
 
-  return (
-    <div dir={direction}>
-      <p>Current: {locale}</p>           {/* "en" */}
-      <p>Available: {locales.join(', ')}</p> {/* "en, fr, ar" */}
-      <p>Direction: {direction}</p>      {/* "ltr" or "rtl" */}
-      <p>Is RTL: {isRtl ? 'Yes' : 'No'}</p>
-    </div>
-  );
+### Namespaces and translation groups
+
+Laravel Lingua emits grouped PHP translations as nested objects. For example, PHP group `messages` with key `welcome` becomes:
+
+```json
+{
+  "messages": {
+    "welcome": "Welcome",
+    "greeting": "Hello :name"
+  }
 }
 ```
 
-### Switch Locales (Example)
+Access it with the group name as the first segment:
+
+```tsx
+__('messages.welcome'); // "Welcome"
+__('messages.greeting', { name: 'John' }); // "Hello John"
+```
+
+Nested groups are supported to any depth:
+
+```tsx
+// { "nested": { "group": { "deep": "Deeply nested value" } } }
+__('nested.group.deep'); // "Deeply nested value"
+```
+
+The adapter itself has no concept of a separate "namespace" argument — a group is simply the first segment of the dot-separated key. Laravel Lingua is responsible for how PHP groups map into the shared `translations` object.
+
+### Flat JSON keys containing dots
+
+Laravel flat JSON translation files may use keys that contain dots, for example `{ "auth.login": "Login" }`. A key is first matched as a literal own-property of the translations object, so `__('auth.login')` resolves that flat value. Only when there is no exact match does dot-notation nested-path traversal apply (e.g. `__('messages.welcome')`).
+
+When both a literal dotted key and a nested path could match, the exact flat key takes precedence:
+
+```ts
+// translations: { "auth.login": "Flat value", auth: { login: "Nested value" } }
+__('auth.login'); // "Flat value"  (exact flat key wins)
+
+// translations: { auth: { login: "Nested value" } }
+__('auth.login'); // "Nested value"  (no exact flat match, fall back to traversal)
+```
+
+`:placeholder` replacements work the same way for both flat and nested shapes.
+
+### Missing keys and fallback behavior
+
+If a translation cannot be resolved, `__()` returns the key itself. This is the adapter's defensive fallback so the UI never renders `undefined`:
+
+```tsx
+__('messages.does-not-exist'); // "messages.does-not-exist"
+__('pages.missing');           // "pages.missing"
+```
+
+If the Laravel payload is absent entirely, `useTranslations()` returns safe defaults:
+
+| Return | Default |
+|--------|---------|
+| `__` | returns the key unchanged |
+| `locale` | `'en'` |
+| `locales` | `['en']` |
+| `direction` | `'ltr'` |
+| `isRtl` | `false` |
+| `translations` | `{}` |
+
+---
+
+## Interpolation
+
+Translation strings may contain Laravel-style placeholders written as `:name`. Pass a replacements object as the second argument to `__()`:
+
+```tsx
+__('messages.greeting', { name: 'Jane' }); // "Hello Jane"
+__('messages.repeated', { name: 'Jane' }); // "Jane and Jane"
+__('count: :n', { n: 5 });                 // "count: 5"
+```
+
+### Placeholder syntax
+
+- Write placeholders as `:key` in the translation string.
+- Keys are matched **literally**, so placeholder keys containing regex metacharacters (`.`, `*`, `+`, `?`, `[`, `]`, `(`, `)`, `{`, `}`, `|`, `^`, `$`, `\`) are treated as plain text, not regex patterns:
+
+```tsx
+__('v: :ver.sion', { 'ver.sion': '1.3.0' }); // "v: 1.3.0"
+__('x: :a*b', { 'a*b': 'z' });               // "x: z"
+```
+
+### Literal-safe replacement semantics
+
+Replacement values are inserted **literally**. `$`-based replacement tokens (`$&`, `$'`, `$``, `$1`, `$$`, `$_`) and backslashes are **not** interpreted:
+
+```tsx
+__('v: :val', { val: '$&' });   // "v: $&"      (not the matched text)
+__('v: :val', { val: '$1' });   // "v: $1"      (not a backreference)
+__('p: :path', { path: '\\d+' });// "p: \d+"    (not a regex escape)
+```
+
+### Missing placeholders
+
+Placeholders present in the string but absent from the replacements object are left unchanged:
+
+```tsx
+__('Hello :name', { missing: 'x' }); // "Hello :name"
+```
+
+Numeric replacement values are stringified consistently:
+
+```tsx
+__('count: :n', { n: 5 });   // "count: 5"
+__('count: :n', { n: 0 });   // "count: 0"
+__('price: :p', { p: 9.99 }); // "price: 9.99"
+```
+
+---
+
+## TypeScript
+
+All public types are exported from the package:
+
+```tsx
+import type {
+  LinguaProps,
+  LinguaPageProps,
+  TranslateFunction,
+  TranslationValue,
+  UseTranslationsReturn,
+} from '@tooinfinity/lingua-react';
+```
+
+### Translation payload types
+
+`TranslationValue` models the recursive tree the PHP Lingua package emits — leaves are strings (which may contain `:placeholder` syntax) and internal nodes are objects grouping related messages:
+
+```ts
+type TranslationValue = string | Record<string, TranslationValue>;
+```
+
+`LinguaProps` is the shared Inertia payload:
+
+```ts
+interface LinguaProps {
+  locale: string;
+  locales: string[];
+  translations: Record<string, TranslationValue>;
+  direction: 'ltr' | 'rtl';
+  isRtl: boolean;
+}
+```
+
+`LinguaPageProps` wraps it as an Inertia page prop:
+
+```ts
+interface LinguaPageProps {
+  lingua: LinguaProps;
+  [key: string]: unknown;
+}
+```
+
+`TranslateFunction` is the type of `__`:
+
+```ts
+type TranslateFunction = (
+  key: string,
+  replacements?: Record<string, string | number>
+) => string;
+```
+
+### Example payload
+
+```tsx
+import type { LinguaProps } from '@tooinfinity/lingua-react';
+
+const lingua: LinguaProps = {
+  locale: 'en',
+  locales: ['en', 'fr', 'ar'],
+  translations: {
+    messages: {
+      welcome: 'Welcome',
+      greeting: 'Hello :name',
+    },
+    nested: {
+      group: {
+        deep: 'Deeply nested value',
+      },
+    },
+    'auth.login': 'Login', // flat JSON dotted key
+  },
+  direction: 'ltr',
+  isRtl: false,
+};
+```
+
+Access nested values at runtime via `useTranslations().__('messages.greeting')` or by narrowing `LinguaProps['translations']`:
+
+```tsx
+const node = lingua.translations.messages;
+let leaf: string | undefined;
+if (typeof node === 'object' && node !== null) {
+  const candidate = node.welcome;
+  if (typeof candidate === 'string') {
+    leaf = candidate;
+  }
+}
+```
+
+### What TypeScript does and does not guarantee
+
+- The type contract models translation values as strings only. Non-string leaves (booleans, numbers, `null`) are rejected at compile time.
+- TypeScript **cannot** verify that a particular key exists in the translations object, because translations are loaded at runtime from the Laravel payload. `__('messages.welcome')` type-checks even if `messages.welcome` is missing from the backend payload; at runtime the key itself is returned as the fallback.
+- Do not rely on the type system for compile-time key validation. Treat keys as runtime strings.
+
+---
+
+## Locale switching and RTL
+
+### The locale-switch flow
+
+Changing the locale is a backend responsibility owned by Laravel Lingua. Laravel Lingua registers a locale-switch route that accepts `POST` with a `locale` field. From React, trigger the switch with Inertia (typically `router.post`) and let the backend validate the locale, store it in the session, and return the updated page.
+
+### Default endpoint
+
+By default Laravel Lingua registers the locale-switch route with no prefix, so the endpoint is:
+
+```
+/locale
+```
 
 ```tsx
 import { router } from '@inertiajs/react';
@@ -102,9 +355,6 @@ function LocaleSwitcher() {
   const { locale, locales } = useTranslations();
 
   const switchLocale = (newLocale: string) => {
-    // Laravel Lingua registers the locale-switch route with no prefix by
-    // default, so the endpoint is `/locale`. If you configured a custom route
-    // prefix (e.g. `lingua`), use `/<prefix>/locale` instead (e.g. `/lingua/locale`).
     router.post('/locale', { locale: newLocale });
   };
 
@@ -124,89 +374,128 @@ function LocaleSwitcher() {
 }
 ```
 
+### Custom route prefix
+
+If you configured a custom route prefix in Laravel Lingua (for example `lingua`), the endpoint becomes `/<prefix>/locale`:
+
+```tsx
+// Custom prefix "lingua"
+router.post('/lingua/locale', { locale: newLocale });
+```
+
+Check your Laravel Lingua configuration for the registered prefix and use the corresponding endpoint. The React adapter does not hard-code or discover the prefix.
+
+### Locale and RTL metadata
+
+`useTranslations()` exposes the current locale and direction from the shared payload:
+
+```tsx
+const { locale, locales, direction, isRtl } = useTranslations();
+
+// <html dir={direction}>
+// locale        // "en" | "fr" | "ar" (defaults to 'en')
+// locales       // ["en", "fr", "ar"] (defaults to ['en'])
+// direction     // "ltr" | "rtl" (defaults to 'ltr')
+// isRtl         // true | false (defaults to false)
+```
+
+`isRtl` is `true` when the current locale's direction is `rtl`. Use `direction` to set `dir` on the root element and `isRtl` to flip layout-specific UI:
+
+```tsx
+<div dir={direction}>
+  {isRtl && <span>RTL layout</span>}
+</div>
+```
+
+### Inertia navigation and form submission
+
+Because the locale switch is an Inertia `POST`, the switch works with standard Inertia navigation and form submission. After the backend responds, Inertia re-renders the page with the new `lingua` payload, and `useTranslations()` reflects the updated `locale`, `locales`, `direction`, and `isRtl` on re-render.
+
+Do not call the locale-switch endpoint from within `useTranslations()` or during render — trigger it from an event handler (click, form submit) to avoid loops.
+
 ---
 
-## API Reference
+## Troubleshooting and integration
+
+### Missing shared props
+
+**Symptom:** `__()` returns every key unchanged; `locale` is `'en'`; `locales` is `['en']`; `isRtl` is `false`.
+
+**Cause:** The `lingua` key is absent from the Inertia page props, so the adapter falls back to safe defaults.
+
+**Fix:** Confirm Laravel Lingua is installed on the backend and shares the `lingua` prop with your Inertia pages. The adapter reads `props.lingua` via `@inertiajs/react`'s `usePage()`; it does not fetch translations itself.
+
+### Unresolved keys
+
+**Symptom:** `__('messages.welcome')` returns `"messages.welcome"` instead of the translation.
+
+**Cause:** The key is not present in the `translations` payload for the current locale, or the resolved value is not a string.
+
+**Fix:** Verify the backend translation file for the active locale contains the expected key and group name. Remember the lookup order: exact flat-key match first, then nested dot traversal. A missing key intentionally returns the key itself.
+
+### Incorrect group names
+
+**Symptom:** `__('messages.welcome')` fails but the translation exists.
+
+**Cause:** The PHP translation group is registered under a different name than expected, so the backend nests it under a different first segment.
+
+**Fix:** Match the key's first segment to the actual group name Laravel Lingua exposes in the payload (e.g. `__('admin.welcome')` if the group is `admin`). Group naming is owned by the Laravel core package, not the adapter.
+
+### Route mismatches
+
+**Symptom:** Clicking a locale switch produces a 404 or hits the wrong controller.
+
+**Cause:** The endpoint used in `router.post()` does not match the route Laravel Lingua registered.
+
+**Fix:** Use `/locale` by default, or `/<prefix>/locale` if you configured a custom route prefix in Laravel Lingua. Confirm the prefix in your backend configuration.
+
+### Adapter vs Laravel core responsibilities
+
+| Responsibility | Owner |
+|----------------|-------|
+| Loading PHP/JSON translation files | Laravel Lingua (backend) |
+| Registering groups and locales | Laravel Lingua (backend) |
+| Registering the locale-switch route and prefix | Laravel Lingua (backend) |
+| Validating and storing the active locale | Laravel Lingua (backend) |
+| Sharing the `lingua` payload via Inertia props | Laravel Lingua (backend) |
+| Reading `props.lingua` and exposing `__`, `locale`, `locales`, `direction`, `isRtl`, `translations` | `@tooinfinity/lingua-react` |
+| Key lookup, placeholder interpolation, missing-key fallback | `@tooinfinity/lingua-react` |
+| Triggering the locale switch from UI (e.g. `router.post`) | Your application |
+
+The adapter does not fetch translations, validate locales, or define routes. For backend configuration and translation loading, refer to the [Laravel Lingua documentation](https://github.com/tooinfinity/lingua).
+
+---
+
+## API reference
 
 ### Hooks
 
 #### `useTranslations()`
 
-Basic hook for accessing translations from Inertia shared props.
-
 ```tsx
 const { __, locale, locales, direction, isRtl, translations } = useTranslations();
 ```
 
-| Return | Type | Description |
+Reads the `lingua` payload from Inertia page props and returns:
+
+| Return | Type | Description | Default when `lingua` absent |
+|--------|------|-------------|------------------------------|
+| `__` | `(key, replacements?) => string` | Translation function | returns the key unchanged |
+| `locale` | `string` | Current locale | `'en'` |
+| `locales` | `string[]` | Available locales | `['en']` |
+| `direction` | `'ltr' \| 'rtl'` | Text direction | `'ltr'` |
+| `isRtl` | `boolean` | Whether current locale is RTL | `false` |
+| `translations` | `Record<string, TranslationValue>` | Raw translations object | `{}` |
+
+### Types
+
+| Export | Kind | Description |
 |--------|------|-------------|
-| `__` | `(key, replacements?) => string` | Translation function |
-| `locale` | `string` | Current locale |
-| `locales` | `string[]` | Available locales |
-| `direction` | `'ltr' \| 'rtl'` | Text direction |
-| `isRtl` | `boolean` | RTL flag |
-| `translations` | `object` | Raw translations |
-
----
-
-## TypeScript
-
-All types are exported:
-
-```tsx
-import type { 
-  LinguaProps,
-  LinguaPageProps,
-  TranslateFunction, 
-  TranslationValue,
-  UseTranslationsReturn,
-} from '@tooinfinity/lingua-react';
-```
-
-### Typed translation payload
-
-Translation values form a recursive tree: leaves are strings (the values the
-PHP Lingua package emits, which may contain Laravel `:placeholder` syntax) and
-internal nodes are objects grouping related messages.
-
-```tsx
-import type { LinguaProps } from '@tooinfinity/lingua-react';
-
-const lingua: LinguaProps = {
-  locale: 'en',
-  locales: ['en', 'fr', 'ar'],
-  translations: {
-    messages: {
-      welcome: 'Welcome',
-      greeting: 'Hello :name',
-    },
-    nested: {
-      group: {
-        deep: 'Deeply nested value',
-      },
-    },
-  },
-  direction: 'ltr',
-  isRtl: false,
-};
-```
-
-`TranslationValue` is `string | Record<string, TranslationValue>`, so nested
-messages are fully typed and non-string leaves are rejected at compile time.
-Access nested values at runtime via `useTranslations().__('messages.greeting')`
-or by narrowing `LinguaProps['translations']`.
-
-### Flat JSON keys containing dots
-
-Laravel flat JSON translation files may use keys that contain dots, for example
-`{ "auth.login": "Login" }`. A key is first matched as a literal own-property
-of the translations object, so `useTranslations().__('auth.login')` resolves
-that flat value. Only when there is no exact match does dot-notation
-nested-path traversal apply (e.g. `__('messages.welcome')`).
-
-When both a literal dotted key and a nested path could match, the exact flat
-key takes precedence. Missing keys fall back to returning the key itself, and
-`:placeholder` replacements work the same way for both shapes.
+| `LinguaProps` | interface | Shared Inertia payload shape |
+| `LinguaPageProps` | interface | Inertia page-props wrapper (`{ lingua, ... }`) |
+| `TranslationValue` | type | `string \| Record<string, TranslationValue>` |
+| `TranslateFunction` | type | `(key, replacements?) => string` |
+| `UseTranslationsReturn` | interface | Return type of `useTranslations()` |
 
 ---
 
@@ -214,10 +503,9 @@ key takes precedence. Missing keys fall back to returning the key itself, and
 
 MIT License. See [LICENSE.md](LICENSE.md).
 
-## Continuous Integration
+## Continuous integration
 
-CI runs on every push to `main` and on every pull request targeting `main`. It is the
-pull-request and release gate for the `@tooinfinity/lingua-react` package.
+CI runs on every push to `main` and on every pull request targeting `main`. It is the pull-request and release gate for the `@tooinfinity/lingua-react` package.
 
 ### CI checks
 
@@ -229,19 +517,14 @@ pull-request and release gate for the `@tooinfinity/lingua-react` package.
 
 ### Node.js and peer-dependency matrix
 
-The Node.js matrix targets actively supported LTS releases aligned with the declared
-`engines.node` (`>=18.0.0`). The Inertia/React combinations validate the declared
-peer-dependency ranges (`@inertiajs/react ^2.0.0 \|\| ^3.0.0` with React 18/19, where
-Inertia 3 requires React 19).
+The Node.js matrix targets actively supported LTS releases aligned with the declared `engines.node` (`>=18.0.0`). The Inertia/React combinations validate the declared peer-dependency ranges (`@inertiajs/react ^2.0.0 \|\| ^3.0.0` with React 18/19, where Inertia 3 requires React 19).
 
 ### Required status checks before merging
 
-Maintainers should require the following status checks to pass before merging a pull
-request:
+Maintainers should require the following status checks to pass before merging a pull request:
 
 - `Test & build`
 - `Published-package validation`
 - `Dependency audit`
 
-Obsolete runs for the same pull request or branch are auto-cancelled via concurrency
-controls, and third-party GitHub Actions are pinned to immutable commit SHAs.
+Obsolete runs for the same pull request or branch are auto-cancelled via concurrency controls, and third-party GitHub Actions are pinned to immutable commit SHAs.
