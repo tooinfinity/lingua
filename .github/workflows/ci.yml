@@ -131,7 +131,6 @@ jobs:
             console.log('✓ @tooinfinity/lingua-react resolved and loaded from packed artifact');
             console.log('  exports:', Object.keys(mod));
           "
-          echo "node import done"
 
   audit:
     name: Dependency audit
