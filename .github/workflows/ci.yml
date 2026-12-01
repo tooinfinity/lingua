@@ -86,6 +86,9 @@ jobs:
       - name: Build the package
         run: npm run build
 
+      - name: Create pack destination directory
+        run: mkdir -p .ci-pack
+
       - name: Pack the npm package tarball
         run: npm pack --pack-destination .ci-pack
 
