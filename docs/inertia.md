@@ -71,7 +71,7 @@ function Welcome() {
 }
 ```
 
-See the [React adapter documentation](lingua-react/README.md) for the complete
+See the [React adapter documentation](https://github.com/tooinfinity/lingua-react#readme) for the complete
 framework-specific API reference (`__`, `locale`, `locales`, `direction`,
 `isRtl`, TypeScript types, and usage examples). Core documentation deliberately
 does not duplicate React-specific hooks or components.

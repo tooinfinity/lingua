@@ -88,7 +88,7 @@ return [
 
 ### 6. Use in React
 
-See the [React adapter documentation](lingua-react/README.md) for the
+See the [React adapter documentation](https://github.com/tooinfinity/lingua-react#readme) for the
 `useTranslations()` hook and framework-specific usage.
 
 ## Documentation
@@ -221,7 +221,7 @@ The `LinguaMiddleware` shares a single, framework-neutral payload under the
 
 Frontend adapters consume this payload through Inertia's page props. See the
 [Inertia integration guide](./docs/inertia.md) for the full payload shape and
-the [React adapter documentation](lingua-react/README.md) for framework-specific
+the [React adapter documentation](https://github.com/tooinfinity/lingua-react#readme) for framework-specific
 consumption.
 
 ## Translation File Formats
