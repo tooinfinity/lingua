@@ -510,29 +510,29 @@ final readonly class Lingua
         $content = File::get($path);
 
         try {
-            $decoded = json_decode($content, true, 512, JSON_THROW_ON_ERROR);
+            // Decode without associative arrays so the JSON top-level shape is
+            // preserved: objects become stdClass instances while arrays stay
+            // arrays. This lets us distinguish a valid empty object ({}) from
+            // an invalid empty array ([]), which both decode to [] when
+            // associative arrays are enabled.
+            $decoded = json_decode($content, false, 512, JSON_THROW_ON_ERROR);
         } catch (JsonException $jsonException) {
             throw new MalformedTranslationFileException($path, $jsonException->getMessage(), $jsonException->getCode(), $jsonException);
         }
 
-        if (! is_array($decoded)) {
+        // A JSON translation file must be a top-level object of key-value pairs.
+        // Anything else (an array, scalar, null, etc.) is malformed.
+        if (! is_object($decoded)) {
             throw new MalformedTranslationFileException(
                 $path,
-                'Expected a JSON object of translation key-value pairs.',
+                'Expected a JSON object of translation key-value pairs, but '.gettype($decoded).' was found.',
             );
         }
 
-        // A non-empty JSON array is not a valid translation payload shape,
-        // which is a flat object of key-value pairs.
-        if ($decoded !== [] && array_is_list($decoded)) {
-            throw new MalformedTranslationFileException(
-                $path,
-                'Expected a JSON object of translation key-value pairs, but a JSON array was found.',
-            );
-        }
+        /** @var array<string, mixed> $translations */
+        $translations = (array) $decoded;
 
-        /** @var array<string, mixed> $decoded */
-        return $decoded;
+        return $translations;
     }
 
     /**
