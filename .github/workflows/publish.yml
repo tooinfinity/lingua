@@ -50,3 +50,32 @@ jobs:
           fi
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+  version-skew-check:
+    name: Verify npm latest matches released version
+    needs: publish
+    runs-on: ubuntu-latest
+    # Runs on release-published and manual workflow_dispatch publishes.
+    if: |
+      github.event_name == 'release' || github.event_name == 'workflow_dispatch'
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@900f2210b1d28bbbd0bd22d17926b9e224e8f231 # v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@ad1b57eb8159e2fd3cc753317dd4a4016287218f # v6
+        with:
+          node-version: 20
+          cache: 'npm'
+
+      - name: Compare released version to npm latest dist-tag
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          LATEST=$(npm view @tooinfinity/lingua-react dist-tags.latest)
+          echo "Released version (package.json): $VERSION"
+          echo "npm latest dist-tag: $LATEST"
+          if [ "$VERSION" != "$LATEST" ]; then
+            echo "::error::Version skew detected: package.json version is $VERSION but npm latest is $LATEST"
+            exit 1
+          fi
+          echo "✓ npm latest ($LATEST) matches released version ($VERSION)"
