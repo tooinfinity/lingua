@@ -50,19 +50,59 @@ describe('availableGroups', function (): void {
         expect($groups)->toBe([]);
     });
 
-    it('returns groups for current locale only', function (): void {
-        // Create French translations with different groups
-        $frPath = lang_path('fr');
-        File::ensureDirectoryExists($frPath);
-        File::put($frPath.'/messages.php', '<?php return ["hello" => "Bonjour"];');
+    it('includes groups from the default locale when the active locale differs', function (): void {
+        config([
+            'lingua.locales' => ['en', 'fr'],
+            'lingua.default' => 'en',
+        ]);
 
-        // Should return English groups (current locale is 'en')
+        // No French directory exists; the groups only live in the default locale.
+        $this->lingua->setLocale('fr');
+
         $groups = $this->lingua->availableGroups();
 
-        expect($groups)->toContain('common')
-            ->not->toContain('messages');
+        expect($groups)->toBe(['auth', 'common', 'dashboard', 'validation']);
+    });
 
-        // Switch to French
+    it('returns the union of current and default locale groups, deduplicated and sorted', function (): void {
+        config([
+            'lingua.locales' => ['en', 'fr'],
+            'lingua.default' => 'en',
+        ]);
+
+        File::ensureDirectoryExists(lang_path('fr'));
+        File::put(lang_path('fr').'/messages.php', '<?php return ["hello" => "Bonjour"];');
+
+        $this->lingua->setLocale('fr');
+
+        $groups = $this->lingua->availableGroups();
+
+        expect($groups)->toBe(['auth', 'common', 'dashboard', 'messages', 'validation']);
+    });
+
+    it('returns empty array when neither current nor default locale has a directory', function (): void {
+        config([
+            'lingua.locales' => ['en', 'fr'],
+            'lingua.default' => 'en',
+        ]);
+
+        $this->lingua->setLocale('fr');
+        File::deleteDirectory(lang_path());
+
+        $groups = $this->lingua->availableGroups();
+
+        expect($groups)->toBe([]);
+    });
+
+    it('returns current locale groups only when the default locale matches the current locale', function (): void {
+        config([
+            'lingua.locales' => ['en', 'fr'],
+            'lingua.default' => 'fr',
+        ]);
+
+        File::ensureDirectoryExists(lang_path('fr'));
+        File::put(lang_path('fr').'/messages.php', '<?php return ["hello" => "Bonjour"];');
+
         $this->lingua->setLocale('fr');
 
         $groups = $this->lingua->availableGroups();

@@ -247,6 +247,11 @@ final readonly class Lingua
     /**
      * Get all available translation groups for the current locale.
      *
+     * Includes groups defined in the default locale when it differs from the
+     * current locale, so the result matches the groups resolvable via
+     * {@see translationGroup()} after default-locale fallback. Group names are
+     * deduplicated and sorted.
+     *
      * @return array<string>
      *
      * @throws BindingResolutionException
@@ -254,19 +259,12 @@ final readonly class Lingua
     public function availableGroups(): array
     {
         $locale = $this->getLocale();
-        $path = $this->app->langPath($locale);
+        $defaultLocale = $this->getDefaultLocale();
 
-        if (! File::isDirectory($path)) {
-            return [];
-        }
+        $groups = $this->groupsForLocale($locale);
 
-        $groups = [];
-        $files = File::files($path);
-
-        foreach ($files as $file) {
-            if ($file->getExtension() === 'php') {
-                $groups[] = $file->getFilenameWithoutExtension();
-            }
+        if ($defaultLocale !== $locale) {
+            $groups = array_unique(array_merge($groups, $this->groupsForLocale($defaultLocale)));
         }
 
         sort($groups);
@@ -317,6 +315,31 @@ final readonly class Lingua
     public function getDirection(?string $locale = null): string
     {
         return $this->isRtl($locale) ? 'rtl' : 'ltr';
+    }
+
+    /**
+     * Get the translation group file names available for a given locale.
+     *
+     * @return array<string>
+     */
+    private function groupsForLocale(string $locale): array
+    {
+        $path = $this->app->langPath($locale);
+
+        if (! File::isDirectory($path)) {
+            return [];
+        }
+
+        $groups = [];
+        $files = File::files($path);
+
+        foreach ($files as $file) {
+            if ($file->getExtension() === 'php') {
+                $groups[] = $file->getFilenameWithoutExtension();
+            }
+        }
+
+        return $groups;
     }
 
     /**
