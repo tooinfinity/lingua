@@ -42,6 +42,10 @@ return [
             'persist_on_set' => false, // Set cookie when Lingua::setLocale() is called
             'ttl_minutes' => 60 * 24 * 30, // Cookie lifetime in minutes (30 days)
         ],
+
+        'accept_language' => [
+            'enabled' => false, // Resolve locale from the HTTP Accept-Language request header
+        ],
     ],
 
     /*

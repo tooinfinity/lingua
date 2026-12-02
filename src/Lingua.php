@@ -17,6 +17,7 @@ use TooInfinity\Lingua\Contracts\LocaleResolverInterface;
 use TooInfinity\Lingua\Exceptions\InvalidTranslationGroupException;
 use TooInfinity\Lingua\Exceptions\MalformedTranslationFileException;
 use TooInfinity\Lingua\Exceptions\UnsupportedLocaleException;
+use TooInfinity\Lingua\Support\Resolvers\AcceptLanguageResolver;
 use TooInfinity\Lingua\Support\Resolvers\CookieResolver;
 use TooInfinity\Lingua\Support\Resolvers\SessionResolver;
 
@@ -643,6 +644,10 @@ final readonly class Lingua
     /**
      * Get the locale resolvers.
      *
+     * Resolvers are consulted in priority order: session, cookie, then
+     * `AcceptLanguageResolver` when enabled via
+     * `config('lingua.resolvers.accept_language.enabled')`.
+     *
      * @return array<LocaleResolverInterface>
      *
      * @throws BindingResolutionException
@@ -653,10 +658,21 @@ final readonly class Lingua
             return $this->resolvers;
         }
 
-        return [
+        $config = $this->app->make(ConfigRepository::class);
+
+        $resolvers = [
             $this->app->make(SessionResolver::class),
             $this->app->make(CookieResolver::class),
         ];
+
+        /** @var bool $acceptLanguageEnabled */
+        $acceptLanguageEnabled = $config->get('lingua.resolvers.accept_language.enabled', false);
+
+        if ($acceptLanguageEnabled) {
+            $resolvers[] = $this->app->make(AcceptLanguageResolver::class);
+        }
+
+        return $resolvers;
     }
 
     /**

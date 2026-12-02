@@ -18,6 +18,10 @@ APIs belong to their respective adapters (for example `@tooinfinity/lingua-react
       `'lingua.locale'`) from the session.
    2. `CookieResolver` reads `config('lingua.resolvers.cookie.key')` (default
       `'lingua_locale'`) from the request cookies.
+   3. `AcceptLanguageResolver` parses the HTTP `Accept-Language` request header
+      (language ranges and quality values), when
+      `config('lingua.resolvers.accept_language.enabled')` is `true`
+      (default `false`).
 
    Each resolver returns its candidates in preference order. The first candidate
    that normalizes to a supported locale wins.
@@ -161,6 +165,32 @@ When enabled, the cookie lives for
     'cookie' => [
         'persist_on_set' => true,
         'ttl_minutes' => 60 * 24 * 30,
+    ],
+],
+```
+
+### Accept-Language
+
+When
+`config('lingua.resolvers.accept_language.enabled')` is `true`, Lingua reads the
+HTTP `Accept-Language` request header and negotiates the locale against
+`config('lingua.locales')`:
+
+- Language ranges are parsed and sorted by quality value (`q`), defaulting to
+  `1.0` when omitted.
+- Each candidate is normalized (hyphens to underscores, case normalization) via
+  `Lingua::normalizeLocale()` before being matched against supported locales.
+- The first supported candidate wins; otherwise Lingua falls through to the
+  default locale.
+
+The resolver is disabled by default, so existing behavior is unchanged unless
+opted in:
+
+```php
+// config/lingua.php
+'resolvers' => [
+    'accept_language' => [
+        'enabled' => true,
     ],
 ],
 ```

@@ -10,6 +10,10 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 - None.
 
+### Added
+
+- **Optional Accept-Language header locale resolver** - Added `AcceptLanguageResolver` that negotiates the locale from the HTTP `Accept-Language` request header (language ranges and quality values) against `config('lingua.locales')`. Enabled via `config('lingua.resolvers.accept_language.enabled')` (default `false`), so existing behavior is unchanged (#39).
+
 ### Fixed
 
 - **Missing runtime dependency** - `inertiajs/inertia-laravel` is now declared as a runtime `require` dependency instead of `require-dev`, preventing a fatal `Class "Inertia\Inertia" not found` error for consumers who install Lingua without Inertia (#38).
