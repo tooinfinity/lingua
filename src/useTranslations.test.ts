@@ -1,6 +1,7 @@
-import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { renderHook } from '@testing-library/react';
-import type { LinguaProps, TranslationValue } from './types';
+import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
+import { renderHook, render, cleanup } from '@testing-library/react';
+import { StrictMode, createElement } from 'react';
+import type { LinguaProps, TranslationValue, UseTranslationsReturn } from './types';
 import { applyReplacements, useTranslations } from './useTranslations';
 import { usePage } from '@inertiajs/react';
 
@@ -369,6 +370,129 @@ describe('useTranslations', () => {
       expect(result.current.locale).toBe('fr');
       // Keys that are no longer present fall back to their key.
       expect(result.current.__('messages.greeting')).toBe('messages.greeting');
+    });
+  });
+
+  describe('SSR safety (server-side render)', () => {
+    it('reads only Inertia props and never touches browser-only storage/location APIs during render', () => {
+      const touched = new Set<string>();
+      // `window`/`document` are provided by the happy-dom environment and are
+      // also read by the React test harness itself, so they are observed but
+      // not asserted on. The hook source only reads `props.lingua`; this test
+      // locks in that it never reaches for SSR-breaking storage/location APIs.
+      const keys = [
+        'window',
+        'document',
+        'localStorage',
+        'sessionStorage',
+        'location',
+      ] as const;
+      const originals = new Map<string, PropertyDescriptor | undefined>();
+
+      for (const key of keys) {
+        originals.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
+        Object.defineProperty(globalThis, key, {
+          configurable: true,
+          enumerable: true,
+          get() {
+            touched.add(key);
+            const original = originals.get(key);
+            return original?.get
+              ? original.get.call(globalThis)
+              : original?.value ?? undefined;
+          },
+          set() {},
+        });
+      }
+
+      try {
+        // Simulate a server render: the hook receives only Inertia page props.
+        renderHookWith(linguaPageProps(makeLingua()));
+        for (const key of ['localStorage', 'sessionStorage', 'location'] as const) {
+          expect(touched).not.toContain(key);
+        }
+      } finally {
+        for (const [key, desc] of originals) {
+          if (desc) Object.defineProperty(globalThis, key, desc);
+          else delete (globalThis as any)[key];
+        }
+      }
+    });
+  });
+
+  describe('hydration simulation (server props → client props)', () => {
+    it('hydrates from the server payload, then updates with the client payload on rerender', () => {
+      const server = linguaPageProps(
+        makeLingua({
+          locale: 'en',
+          translations: { messages: { welcome: 'Welcome', greeting: 'Hello :name' } },
+        })
+      );
+      const client = linguaPageProps(
+        makeLingua({
+          locale: 'fr',
+          translations: {
+            messages: { welcome: 'Bienvenue', greeting: 'Bonjour :name' },
+          },
+        })
+      );
+
+      const { result, rerender } = renderHookWith(server);
+
+      // Server-rendered HTML hydrates with the server payload.
+      expect(result.current.__('messages.welcome')).toBe('Welcome');
+      expect(result.current.locale).toBe('en');
+      expect(result.current.__('messages.greeting', { name: 'Jane' })).toBe(
+        'Hello Jane'
+      );
+
+      // Client hydrates with the updated client payload; no errors or mismatches.
+      currentPage.props = client;
+      rerender();
+
+      expect(result.current.__('messages.welcome')).toBe('Bienvenue');
+      expect(result.current.locale).toBe('fr');
+      expect(result.current.__('messages.greeting', { name: 'Jane' })).toBe(
+        'Bonjour Jane'
+      );
+      // Keys removed in the client payload fall back to their key.
+      expect(result.current.__('messages.farewell')).toBe('messages.farewell');
+    });
+  });
+
+  describe('React Strict Mode (double render)', () => {
+    afterEach(cleanup);
+
+    it('produces identical __() results and metadata across the two render invocations', () => {
+      const captured: UseTranslationsReturn[] = [];
+      const usePageMock = usePage as unknown as ReturnType<typeof vi.fn>;
+
+      const Capturing = () => {
+        captured.push(useTranslations());
+        return null;
+      };
+
+      currentPage.props = linguaPageProps(
+        makeLingua({
+          locale: 'en',
+          translations: { messages: { welcome: 'Welcome' } },
+        })
+      );
+
+      usePageMock.mockClear();
+      render(createElement(StrictMode, null, createElement(Capturing)));
+
+      // Strict Mode double-invokes render functions in development/test.
+      expect(captured).toHaveLength(2);
+      expect(usePageMock).toHaveBeenCalledTimes(2);
+
+      // Deterministic, identical output across both invocations.
+      expect(captured[0].__('messages.welcome')).toBe('Welcome');
+      expect(captured[1].__('messages.welcome')).toBe('Welcome');
+      expect(captured[0].locale).toBe(captured[1].locale);
+      expect(captured[0].locales).toEqual(captured[1].locales);
+      expect(captured[0].direction).toBe(captured[1].direction);
+      expect(captured[0].isRtl).toBe(captured[1].isRtl);
     });
   });
 });
