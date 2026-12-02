@@ -71,11 +71,22 @@ jobs:
       - name: Compare released version to npm latest dist-tag
         run: |
           VERSION=$(node -p "require('./package.json').version")
-          LATEST=$(npm view @tooinfinity/lingua-react dist-tags.latest)
           echo "Released version (package.json): $VERSION"
-          echo "npm latest dist-tag: $LATEST"
-          if [ "$VERSION" != "$LATEST" ]; then
-            echo "::error::Version skew detected: package.json version is $VERSION but npm latest is $LATEST"
-            exit 1
-          fi
-          echo "✓ npm latest ($LATEST) matches released version ($VERSION)"
+          # npm registry dist-tags can be eventually consistent after a publish;
+          # retry with backoff before declaring skew.
+          MAX_ATTEMPTS=10
+          SLEEP=3
+          LATEST=""
+          for i in $(seq 1 "$MAX_ATTEMPTS"); do
+            LATEST=$(npm view @tooinfinity/lingua-react dist-tags.latest 2>/dev/null || true)
+            if [ "$LATEST" = "$VERSION" ]; then
+              echo "npm latest dist-tag: $LATEST (attempt $i)"
+              echo "✓ npm latest ($LATEST) matches released version ($VERSION)"
+              exit 0
+            fi
+            echo "attempt $i: npm latest is '$LATEST', expected '$VERSION' — retrying in ${SLEEP}s"
+            sleep "$SLEEP"
+            SLEEP=$((SLEEP * 2))
+          done
+          echo "::error::Version skew detected: package.json version is $VERSION but npm latest is $LATEST after $MAX_ATTEMPTS attempts"
+          exit 1
