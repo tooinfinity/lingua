@@ -54,11 +54,18 @@ export function applyReplacements(
   replacements?: Record<string, string | number>
 ): string {
   if (!replacements) return value;
-  return Object.entries(replacements).reduce(
-    (str, [k, v]) =>
-      str.replace(new RegExp(`:${escapeRegExp(k)}`, 'g'), literalReplacement(String(v))),
-    value
-  );
+  // Sort keys longest-first so a longer placeholder key (e.g. `:name_count`)
+  // is replaced before any of its prefixes (e.g. `:name`). Without this, the
+  // unanchored `:name` regex would match the leading segment of `:name_count`
+  // and corrupt it (e.g. `:name_count` → `Jane_count`). Sorting is stable, so
+  // equal-length keys keep their insertion order.
+  return Object.entries(replacements)
+    .sort(([a], [b]) => b.length - a.length)
+    .reduce(
+      (str, [k, v]) =>
+        str.replace(new RegExp(`:${escapeRegExp(k)}`, 'g'), literalReplacement(String(v))),
+      value
+    );
 }
 
 /**

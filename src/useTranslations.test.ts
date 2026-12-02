@@ -135,6 +135,33 @@ describe('applyReplacements (literal-safe placeholder interpolation)', () => {
   it('does not interpret replacement tokens even when the placeholder appears multiple times', () => {
     expect(applyReplacements(':val :val', { val: '$&' })).toBe('$& $&');
   });
+
+  it('replaces a longer prefix-collision placeholder before its shorter prefix', () => {
+    expect(
+      applyReplacements(':name and :name_count', { name: 'Jane', name_count: 3 })
+    ).toBe('Jane and 3');
+    expect(
+      applyReplacements(':name_count and :name', { name_count: 3, name: 'Jane' })
+    ).toBe('3 and Jane');
+  });
+
+  it('is insensitive to replacement object key order for prefix collisions', () => {
+    expect(
+      applyReplacements(':name_count and :name', { name: 'Jane', name_count: 3 })
+    ).toBe('3 and Jane');
+    expect(
+      applyReplacements(':name and :name_count', { name_count: 3, name: 'Jane' })
+    ).toBe('Jane and 3');
+  });
+
+  it('does not let a replacement value resurrect a shorter placeholder', () => {
+    expect(
+      applyReplacements(':name_count', { name: 'Jane', name_count: 3 })
+    ).toBe('3');
+    expect(
+      applyReplacements(':name', { name: 'Jane', name_count: 3 })
+    ).toBe('Jane');
+  });
 });
 
 describe('useTranslations', () => {
