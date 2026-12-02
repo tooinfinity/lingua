@@ -17,6 +17,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   prefix of another (e.g. `:name` inside `:name_count`). Replacement keys are
   now applied longest-first so `:name_count` is matched as a whole before
   `:name` can consume its leading segment.
+- Published npm tarball no longer includes test-only type declarations
+  (`dist/useTranslations.test.d.ts`, `dist/useTranslations.types.test.d.ts`).
+  Test files are excluded from `tsc --emitDeclarationOnly` so only public
+  source declarations ship to consumers.
 
 ## [1.4.0] - 2026-12-01
 
