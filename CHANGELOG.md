@@ -10,6 +10,10 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 - None.
 
+### Fixed
+
+- **Missing runtime dependency** - `inertiajs/inertia-laravel` is now declared as a runtime `require` dependency instead of `require-dev`, preventing a fatal `Class "Inertia\Inertia" not found` error for consumers who install Lingua without Inertia (#38).
+
 ## [0.3.0] - 2026-12-01
 
 ### Added
