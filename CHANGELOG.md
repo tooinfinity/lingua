@@ -13,6 +13,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- None.
+
+## [1.4.1] - 2026-12-02
+
+### Breaking Changes
+
+- None.
+
+### Fixed
+
 - `applyReplacements()` no longer corrupts placeholder keys when one key is a
   prefix of another (e.g. `:name` inside `:name_count`). Replacement keys are
   now applied longest-first so `:name_count` is matched as a whole before
