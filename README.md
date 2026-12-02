@@ -3,10 +3,9 @@
 [![Tests](https://github.com/tooinfinity/lingua/actions/workflows/tests.yml/badge.svg)](https://github.com/tooinfinity/lingua/actions/workflows/tests.yml)
 [![PHP Version](https://img.shields.io/packagist/php-v/tooinfinity/lingua)](https://packagist.org/packages/tooinfinity/lingua)
 [![Laravel Version](https://img.shields.io/badge/Laravel-12.x%20%7C%2013.x-red.svg)](https://laravel.com)
-[![Latest Stable Version](https://packagist.org/packages/tooinfinity/lingua)](https://packagist.org/packages/tooinfinity/lingua)
+[![Latest Stable Version](https://img.shields.io/packagist/v/tooinfinity/lingua)](https://packagist.org/packages/tooinfinity/lingua)
 [![License](https://img.shields.io/packagist/l/tooinfinity/lingua)](LICENSE.md)
 
-> ⚠️ **Under Development**: This package is currently under active development and is not ready for production use.
 
 Share Laravel translations with your Inertia.js + React frontend.
 
