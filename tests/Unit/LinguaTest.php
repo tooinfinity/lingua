@@ -44,8 +44,9 @@ describe('getLocale', function (): void {
     it('falls back to app locale when lingua default is null', function (): void {
         config(['lingua.default' => null]);
         config(['app.locale' => 'pt']);
+        $lingua = new Lingua($this->app);
 
-        expect($this->lingua->getLocale())->toBe('pt');
+        expect($lingua->getLocale())->toBe('pt');
     });
 
     it('returns normalized default locale when default is hyphenated', function (): void {
@@ -58,8 +59,9 @@ describe('getLocale', function (): void {
     it('returns normalized app locale when default is null and app locale is hyphenated', function (): void {
         config(['lingua.default' => null]);
         config(['app.locale' => 'pt-BR']);
+        $lingua = new Lingua($this->app);
 
-        expect($this->lingua->getLocale())->toBe('pt_BR');
+        expect($lingua->getLocale())->toBe('pt_BR');
     });
 });
 

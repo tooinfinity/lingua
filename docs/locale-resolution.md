@@ -25,8 +25,9 @@ APIs belong to their respective adapters (for example `@tooinfinity/lingua-react
 
    Each resolver returns its candidates in preference order. The first candidate
    that normalizes to a supported locale wins.
-2. **Default locale** — `config('lingua.default')`, falling back to
-   `config('app.locale')` (`'en'` by default) when `null`.
+2. **Default locale** — `config('lingua.default')`, falling back to the
+   application locale captured at service-provider registration (`'en'` by
+   default) when `null`.
 3. **Normalization** — the resolved locale is normalized before being returned.
 
 ### Resolver precedence example
@@ -89,12 +90,19 @@ matches a session value of `en-us`.
 When no resolver produces a supported locale, Lingua falls back to:
 
 1. `config('lingua.default')` — when set.
-2. `config('app.locale')` — when `default` is `null`.
-3. `'en'` — Laravel's fallback when `app.locale` is unset.
+2. The application locale captured during service-provider registration — when
+   `default` is `null`.
+3. `'en'` — when `app.locale` is unset at registration.
+
+The captured application locale remains the fallback even after
+`Lingua::setLocale()` or the middleware changes Laravel's active locale.
 
 ```php
 config(['lingua.default' => null, 'app.locale' => 'de']);
 $lingua->getLocale(); // 'de'
+
+$lingua->setLocale('fr');
+$lingua->getLocale(); // 'fr'; 'de' remains the fallback locale
 
 config(['lingua.default' => 'fr', 'app.locale' => 'de']);
 $lingua->getLocale(); // 'fr'

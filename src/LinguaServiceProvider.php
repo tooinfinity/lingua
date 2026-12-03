@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace TooInfinity\Lingua;
 
+use Illuminate\Contracts\Config\Repository as ConfigRepository;
 use Illuminate\Contracts\Container\BindingResolutionException;
 use Illuminate\Foundation\AliasLoader;
 use Illuminate\Foundation\Application;
@@ -19,7 +20,19 @@ final class LinguaServiceProvider extends ServiceProvider
     {
         $this->mergeConfigFrom(__DIR__.'/../config/lingua.php', 'lingua');
 
-        $this->app->singleton(Lingua::class, fn (Application $app): Lingua => new Lingua($app));
+        /** @var ConfigRepository $config */
+        $config = $this->app->make(ConfigRepository::class);
+
+        /** @var string $applicationDefaultLocale */
+        $applicationDefaultLocale = $config->get('app.locale', 'en');
+
+        $this->app->singleton(
+            Lingua::class,
+            fn (Application $app): Lingua => new Lingua(
+                $app,
+                applicationDefaultLocale: $applicationDefaultLocale,
+            ),
+        );
 
         // Register facade alias
         $loader = AliasLoader::getInstance();

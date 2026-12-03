@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Illuminate\Routing\Router;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 use TooInfinity\Lingua\Http\Middleware\LinguaMiddleware;
@@ -37,6 +38,35 @@ it('uses default locale when no session value exists', function (): void {
 
     $response->assertOk();
     $response->assertJson(['locale' => 'en']);
+});
+
+it('uses the startup app locale for fallback after middleware changes the active locale', function (): void {
+    config([
+        'lingua.default' => null,
+        'lingua.locales' => ['en', 'fr', 'es'],
+        'app.locale' => 'en',
+    ]);
+
+    File::ensureDirectoryExists(lang_path('en'));
+    File::put(lang_path('en').'/auth.php', '<?php return ["login" => "Login", "logout" => "Logout"];');
+    File::put(lang_path('en').'/admin.php', '<?php return ["title" => "Admin"];');
+    File::ensureDirectoryExists(lang_path('fr'));
+    File::put(lang_path('fr').'/auth.php', '<?php return ["login" => "Connexion"];');
+    session()->put('lingua.locale', 'fr');
+
+    try {
+        $response = $this->get('/test-lingua');
+
+        $response->assertOk()
+            ->assertJsonPath('locale', 'fr')
+            ->assertJsonPath('lingua.translations.auth.login', 'Connexion')
+            ->assertJsonPath('lingua.translations.auth.logout', 'Logout');
+
+        expect(app()->getLocale())->toBe('fr')
+            ->and(app(TooInfinity\Lingua\Lingua::class)->availableGroups())->toContain('admin');
+    } finally {
+        File::deleteDirectory(lang_path());
+    }
 });
 
 it('shares translations via inertia', function (): void {
