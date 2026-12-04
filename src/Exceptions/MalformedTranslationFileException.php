@@ -9,7 +9,7 @@ use Throwable;
 
 /**
  * Thrown when a JSON translation file cannot be decoded or does not match the
- * supported translation payload shape (a flat object of key-value pairs).
+ * supported translation payload shape (an object of key-value pairs).
  */
 final class MalformedTranslationFileException extends RuntimeException
 {
