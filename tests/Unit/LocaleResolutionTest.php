@@ -95,6 +95,31 @@ describe('Locale resolution', function (): void {
             expect($this->lingua->getLocale($request))->toBe('fr');
         });
 
+        it('falls back from a regional tag to a supported base locale', function (): void {
+            $request = Request::create('/');
+            $request->headers->set('Accept-Language', 'en-US');
+
+            expect($this->lingua->getLocale($request))->toBe('en');
+        });
+
+        it('uses an exact supported regional locale before its base fallback', function (): void {
+            config(['lingua.locales' => ['en', 'en_US']]);
+
+            $request = Request::create('/');
+            $request->headers->set('Accept-Language', 'en-US');
+
+            expect($this->lingua->getLocale($request))->toBe('en_US');
+        });
+
+        it('does not resolve a locale explicitly excluded with q=0', function (): void {
+            config(['lingua.default' => 'en']);
+
+            $request = Request::create('/');
+            $request->headers->set('Accept-Language', 'fr;q=0');
+
+            expect($this->lingua->getLocale($request))->toBe('en');
+        });
+
         it('normalizes hyphenated header locales before matching', function (): void {
             config(['lingua.locales' => ['en_US']]);
 
