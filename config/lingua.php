@@ -46,6 +46,8 @@ return [
         'accept_language' => [
             'enabled' => false, // Resolve locale from the HTTP Accept-Language request header
         ],
+
+        'custom' => [], // Custom LocaleResolverInterface class names, tried after built-in resolvers
     ],
 
     /*
