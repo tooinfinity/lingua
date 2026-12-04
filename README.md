@@ -37,6 +37,10 @@ React bindings for [Laravel Lingua](https://github.com/tooinfinity/lingua) - sea
 
 The adapter declares no runtime dependencies of its own. React, React DOM, and `@inertiajs/react` are peer dependencies that your application must provide.
 
+### Module format
+
+`@tooinfinity/lingua-react` is ESM-only. Import it with `import` in your application or use a bundler configured to consume ESM packages. CommonJS `require()` is not supported.
+
 ### Install the adapter
 
 ```bash
@@ -512,7 +516,7 @@ CI runs on every push to `main` and on every pull request targeting `main`. It i
 | Check | What it verifies |
 |-------|------------------|
 | **Test & build** | Strict TypeScript check (`npm run typecheck`), the automated test suite (`npm run test`, issue #21), and the production Vite build with declaration generation (`npm run build`). Runs across a Node.js × Inertia × React matrix covering the declared peer-dependency ranges. |
-| **Published-package validation** | Packs the package with `npm pack`, verifies the tarball contains the runtime files, declaration files, package metadata, and export targets, then installs the packed artifact and resolves its public entry points. |
+| **Published-package validation** | Packs the package with `npm pack`, verifies the tarball contains the ESM runtime and declarations (and no CJS runtime), then installs it in a clean consumer and checks the package-name ESM import succeeds while CommonJS `require()` is intentionally unavailable. Runs across Node 20/22/24 and the supported Inertia/React pairs. |
 | **Dependency audit** | Runs `npm audit --omit=dev` against the lock-file-based tree to verify the production-dependency surface is vulnerability-free. The package declares no runtime dependencies (only peer dependencies provided by consumers). Dev-tooling findings are tracked via Dependabot; any production/runtime vulnerability blocks merge, and exceptions require a documented exemption approved by a maintainer. |
 
 ### Node.js and peer-dependency matrix

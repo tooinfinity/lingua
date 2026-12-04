@@ -3,7 +3,6 @@
   "version": "1.4.1",
   "description": "React bindings for Laravel Lingua - translations made easy with Inertia.js",
   "type": "module",
-  "main": "./dist/lingua-react.cjs",
   "module": "./dist/lingua-react.js",
   "types": "./dist/index.d.ts",
   "exports": {
@@ -11,10 +10,6 @@
       "import": {
         "types": "./dist/index.d.ts",
         "default": "./dist/lingua-react.js"
-      },
-      "require": {
-        "types": "./dist/index.d.ts",
-        "default": "./dist/lingua-react.cjs"
       }
     }
   },

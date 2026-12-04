@@ -9,7 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Breaking Changes
 
-- None.
+- The package is now ESM-only: CommonJS `require()` is no longer advertised or
+  supported. Consumers must use ESM imports or an ESM-capable bundler. This
+  removes the unusable CJS entry point, which failed through the declared
+  `@inertiajs/react` peer dependency.
 
 ### Fixed
 

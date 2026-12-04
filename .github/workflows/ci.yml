@@ -68,16 +68,38 @@ jobs:
         run: npm run build
 
   package-validation:
-    name: Published-package validation
+    name: Published-package validation (Node ${{ matrix.node-version }} / Inertia ${{ matrix.inertia-version }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - node-version: 20
+            inertia-version: '2'
+            react-version: '18'
+          - node-version: 22
+            inertia-version: '2'
+            react-version: '18'
+          - node-version: 24
+            inertia-version: '2'
+            react-version: '18'
+          - node-version: 20
+            inertia-version: '3'
+            react-version: '19'
+          - node-version: 22
+            inertia-version: '3'
+            react-version: '19'
+          - node-version: 24
+            inertia-version: '3'
+            react-version: '19'
     steps:
       - name: Checkout code
         uses: actions/checkout@900f2210b1d28bbbd0bd22d17926b9e224e8f231 # v6
 
-      - name: Setup Node.js
+      - name: Setup Node.js ${{ matrix.node-version }}
         uses: actions/setup-node@ad1b57eb8159e2fd3cc753317dd4a4016287218f # v6
         with:
-          node-version: 20
+          node-version: ${{ matrix.node-version }}
           cache: 'npm'
 
       - name: Install dependencies (lock-file based)
@@ -104,30 +126,47 @@ jobs:
             package.json \
             CHANGELOG.md \
             dist/lingua-react.js \
-            dist/lingua-react.cjs \
             dist/index.d.ts; do
             if ! tar tzf "$TARBALL" | sed 's#^package/##' | grep -qx "$expected"; then
               echo "::error::Missing expected file in packed tarball: $expected"
               exit 1
             fi
           done
-          echo "✓ All expected runtime, declaration, metadata, and export files present"
+          if tar tzf "$TARBALL" | grep -q '^package/dist/lingua-react.cjs$'; then
+            echo "::error::Unexpected CommonJS bundle in packed tarball"
+            exit 1
+          fi
+          echo "✓ ESM runtime, declarations, and package metadata present; no CJS bundle"
 
-      - name: Verify export targets resolve from the packed artifact
+      - name: Verify package-name imports from the packed artifact
         run: |
-          TARBALL="$(ls .ci-pack/*.tgz | head -n 1)"
-          TMPDIR="$(mktemp -d)"
-          cp "$TARBALL" "$TMPDIR/"
-          cd "$TMPDIR"
-          # Extract the tarball and verify its built files can be loaded,
-          # together with its declared peer dependencies.
-          tar xzf "$(basename "$TARBALL")"
+          TARBALL="$(realpath .ci-pack/*.tgz)"
+          CONSUMER="$(mktemp -d)"
+          cd "$CONSUMER"
           npm init -y >/dev/null
-          npm install react@^18 react-dom@^18 @inertiajs/react@^2 --omit=dev >/dev/null
-          node --input-type=module -e "
-            const mod = await import('./package/dist/lingua-react.js');
-            console.log('✓ OK');
-          "
+          npm install "$TARBALL" \
+            "react@^${{ matrix.react-version }}" \
+            "react-dom@^${{ matrix.react-version }}" \
+            "@inertiajs/react@^${{ matrix.inertia-version }}" \
+            --legacy-peer-deps >/dev/null
+          node --input-type=module -e '
+            const mod = await import("@tooinfinity/lingua-react");
+            if (typeof mod.useTranslations !== "function") {
+              throw new Error("useTranslations is missing from the ESM package export");
+            }
+            console.log("✓ ESM package import works");
+          '
+          node -e '
+            try {
+              require("@tooinfinity/lingua-react");
+            } catch (error) {
+              if (error.code !== "ERR_PACKAGE_PATH_NOT_EXPORTED") throw error;
+              console.log("✓ CommonJS is intentionally not exported");
+              process.exit(0);
+            }
+            console.error("CommonJS require unexpectedly succeeded");
+            process.exit(1);
+          '
 
   audit:
     name: Dependency audit
