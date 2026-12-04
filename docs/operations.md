@@ -34,7 +34,7 @@ notes for Laravel Lingua.
 | Symptom | Likely cause | Fix |
 |---------|--------------|-----|
 | Translations empty | Wrong `translation_driver` | Set `translation_driver` to `php` for `lang/{locale}/*.php` or `json` for `lang/{locale}.json`. |
-| `translationGroup()` returns `[]` under JSON driver | JSON has no group concept | Use `translations()` for the flat map, or switch to the PHP driver. |
+| `translationGroup()` returns `[]` under JSON driver | JSON has no group concept | Use `translations()` for the translation map, or switch to the PHP driver. |
 | `MalformedTranslationFileException` | Syntax error in `lang/{locale}.json` | Validate the JSON file; the exception message identifies the problem. |
 | Group not found | Missing or misspelled group file | Create `lang/{locale}/{group}.php` and verify the name spelling. |
 

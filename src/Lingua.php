@@ -13,6 +13,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\File;
 use JsonException;
+use stdClass;
 use TooInfinity\Lingua\Contracts\LocaleResolverInterface;
 use TooInfinity\Lingua\Exceptions\InvalidTranslationGroupException;
 use TooInfinity\Lingua\Exceptions\MalformedTranslationFileException;
@@ -508,7 +509,10 @@ final readonly class Lingua
             return $translations;
         }
 
-        return array_replace($fallbackTranslations, $translations);
+        /** @var array<string, mixed> $merged */
+        $merged = array_replace_recursive($fallbackTranslations, $translations);
+
+        return $merged;
     }
 
     /**
@@ -560,17 +564,53 @@ final readonly class Lingua
 
         // A JSON translation file must be a top-level object of key-value pairs.
         // Anything else (an array, scalar, null, etc.) is malformed.
-        if (! is_object($decoded)) {
+        if (! $decoded instanceof stdClass) {
             throw new MalformedTranslationFileException(
                 $path,
                 'Expected a JSON object of translation key-value pairs, but '.gettype($decoded).' was found.',
             );
         }
 
-        /** @var array<string, mixed> $translations */
-        $translations = (array) $decoded;
+        return $this->convertJsonObjectToArray($decoded);
+    }
+
+    /**
+     * Convert a JSON object and any nested objects into associative arrays.
+     * JSON arrays remain indexed arrays.
+     *
+     * @return array<string, mixed>
+     */
+    private function convertJsonObjectToArray(stdClass $object): array
+    {
+        /** @var array<string, mixed> $properties */
+        $properties = (array) $object;
+        $translations = [];
+
+        foreach ($properties as $key => $value) {
+            $translations[$key] = $this->convertJsonValue($value);
+        }
 
         return $translations;
+    }
+
+    /**
+     * Convert nested JSON objects while preserving JSON arrays and scalar values.
+     */
+    private function convertJsonValue(mixed $value): mixed
+    {
+        if ($value instanceof stdClass) {
+            return $this->convertJsonObjectToArray($value);
+        }
+
+        if (! is_array($value)) {
+            return $value;
+        }
+
+        foreach ($value as $key => $item) {
+            $value[$key] = $this->convertJsonValue($item);
+        }
+
+        return $value;
     }
 
     /**

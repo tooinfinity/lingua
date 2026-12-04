@@ -352,6 +352,32 @@ describe('translations', function (): void {
         File::deleteDirectory(lang_path());
     });
 
+    it('converts nested json objects to arrays', function (): void {
+        config(['lingua.translation_driver' => 'json']);
+
+        $langPath = lang_path();
+        File::ensureDirectoryExists($langPath);
+        File::put($langPath.'/en.json', json_encode([
+            'auth' => [
+                'login' => 'Login',
+                'labels' => ['submit' => 'Sign in'],
+                'items' => [['name' => 'one']],
+            ],
+            'flat' => 'Flat',
+        ]));
+
+        $translations = $this->lingua->translations();
+
+        expect($translations['auth'])->toBe([
+            'login' => 'Login',
+            'labels' => ['submit' => 'Sign in'],
+            'items' => [['name' => 'one']],
+        ])->and($translations['auth']['login'])->toBe('Login')
+            ->and($translations['flat'])->toBe('Flat');
+
+        File::deleteDirectory(lang_path());
+    });
+
     it('returns empty array when json file does not exist', function (): void {
         config(['lingua.translation_driver' => 'json']);
 
@@ -456,6 +482,19 @@ describe('translations', function (): void {
         File::deleteDirectory(lang_path());
     });
 
+    it('throws for null instead of a json translation object', function (): void {
+        config(['lingua.translation_driver' => 'json']);
+
+        $langPath = lang_path();
+        File::ensureDirectoryExists($langPath);
+        File::put($langPath.'/en.json', 'null');
+
+        expect(fn () => $this->lingua->translations())
+            ->toThrow(MalformedTranslationFileException::class);
+
+        File::deleteDirectory(lang_path());
+    });
+
     it('defaults to php driver when translation_driver is not set', function (): void {
         // Ensure the config key doesn't exist
         config(['lingua.translation_driver' => null]);
@@ -500,17 +539,24 @@ describe('fallback', function (): void {
         $defaultLangPath = lang_path('en_US');
         File::ensureDirectoryExists($defaultLangPath);
         File::put($defaultLangPath.'/messages.php', '<?php return ["welcome" => "Welcome!", "bye" => "Goodbye!"];');
+        File::put($defaultLangPath.'/auth.php', '<?php return ["login" => "Login", "logout" => "Logout", "labels" => ["cancel" => "Cancel", "save" => "Save"]];');
 
         $frLangPath = lang_path('fr');
         File::ensureDirectoryExists($frLangPath);
         File::put($frLangPath.'/messages.php', '<?php return ["welcome" => "Bienvenue!"];');
+        File::put($frLangPath.'/auth.php', '<?php return ["login" => "Connexion", "labels" => ["save" => "Enregistrer"]];');
 
         $this->lingua->setLocale('fr');
 
         $translations = $this->lingua->translations();
 
         expect($translations['messages']['welcome'])->toBe('Bienvenue!')
-            ->and($translations['messages']['bye'])->toBe('Goodbye!');
+            ->and($translations['messages']['bye'])->toBe('Goodbye!')
+            ->and($translations['auth'])->toBe([
+                'login' => 'Connexion',
+                'logout' => 'Logout',
+                'labels' => ['cancel' => 'Cancel', 'save' => 'Enregistrer'],
+            ]);
 
         // Cleanup
         File::deleteDirectory(lang_path());
@@ -525,15 +571,34 @@ describe('fallback', function (): void {
 
         $langPath = lang_path();
         File::ensureDirectoryExists($langPath);
-        File::put($langPath.'/en_US.json', json_encode(['Welcome' => 'Welcome!', 'Bye' => 'Goodbye!']));
-        File::put($langPath.'/fr.json', json_encode(['Welcome' => 'Bienvenue!']));
+        File::put($langPath.'/en_US.json', json_encode([
+            'Welcome' => 'Welcome!',
+            'Bye' => 'Goodbye!',
+            'auth' => [
+                'login' => 'Login',
+                'logout' => 'Logout',
+                'labels' => ['cancel' => 'Cancel', 'save' => 'Save'],
+            ],
+        ]));
+        File::put($langPath.'/fr.json', json_encode([
+            'Welcome' => 'Bienvenue!',
+            'auth' => [
+                'login' => 'Connexion',
+                'labels' => ['save' => 'Enregistrer'],
+            ],
+        ]));
 
         $this->lingua->setLocale('fr');
 
         $translations = $this->lingua->translations();
 
         expect($translations['Welcome'])->toBe('Bienvenue!')
-            ->and($translations['Bye'])->toBe('Goodbye!');
+            ->and($translations['Bye'])->toBe('Goodbye!')
+            ->and($translations['auth'])->toBe([
+                'login' => 'Connexion',
+                'logout' => 'Logout',
+                'labels' => ['cancel' => 'Cancel', 'save' => 'Enregistrer'],
+            ]);
 
         // Cleanup
         File::deleteDirectory(lang_path());

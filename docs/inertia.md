@@ -39,14 +39,14 @@ The middleware shares the payload lazily via `Inertia::share('lingua', ...)`:
 |----------|------|-------------|
 | `locale` | `string` | The currently resolved locale |
 | `locales` | `string[]` | All configured supported locales |
-| `translations` | `object` | Translation groups keyed by group name (PHP driver) or a flat key map (JSON driver) |
+| `translations` | `object` | Translation groups keyed by group name (PHP driver) or a translation map (JSON driver) |
 | `direction` | `'ltr' \| 'rtl'` | Text direction for the current locale |
 | `isRtl` | `boolean` | Whether the current locale is right-to-left |
 
 The `translations` shape depends on the configured `translation_driver`:
 
 - `php` (default): groups keyed by file name — `{ "messages": { ... }, "validation": { ... } }`.
-- `json`: a flat key-value map — `{ "Welcome!": "Welcome!", "auth.login": "Login" }`.
+- `json`: a key-value map; nested JSON objects become associative arrays in PHP — `{ "Welcome!": "Welcome!", "auth": { "login": "Login" } }`.
 
 ## Consuming the payload
 

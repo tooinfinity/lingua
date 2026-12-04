@@ -20,7 +20,7 @@ Configure the driver in `config/lingua.php`:
 | Driver | Source | Shape | Default |
 |--------|--------|-------|---------|
 | `php` | `lang/{locale}/*.php` | Groups keyed by file name | Yes |
-| `json` | `lang/{locale}.json` | Flat key-value map | No |
+| `json` | `lang/{locale}.json` | Key-value map; nested objects become arrays | No |
 
 ### PHP translations (default)
 
@@ -48,7 +48,7 @@ Each group file must return an array. Non-array files are skipped.
 
 ### JSON translations
 
-JSON translations use a flat key-value structure in `lang/{locale}.json`:
+JSON translations use a key-value structure in `lang/{locale}.json`. Nested objects are supported and returned as associative arrays:
 
 ```
 lang/
@@ -61,7 +61,9 @@ lang/
 {
   "Welcome!": "Welcome!",
   "Hello, :name!": "Hello, :name!",
-  "auth.login": "Login"
+  "auth": {
+    "login": "Login"
+  }
 }
 ```
 
@@ -147,8 +149,9 @@ precedence.
 
 ### JSON driver fallback
 
-Fallback is applied across the flat map using `array_replace`, so
-current-locale values take precedence over default-locale values.
+Fallback is applied recursively using `array_replace_recursive`, so
+current-locale values take precedence and missing nested keys come from the
+default locale.
 
 ## Available groups
 

@@ -134,19 +134,20 @@ $lingua->translationGroup('auth');
 
 ### JSON driver
 
-`Lingua::translations()` loads `lang/{locale}.json` and merges the default
-locale's file using `array_replace`, so current-locale values take precedence:
+`Lingua::translations()` loads `lang/{locale}.json` (nested JSON objects are
+returned as associative arrays) and recursively merges the default locale's
+file using `array_replace_recursive`, so current-locale values take precedence:
 
 ```php
 // lang/en.json
-{ "Welcome": "Welcome!", "Goodbye": "Goodbye!" }
+{ "Welcome": "Welcome!", "auth": { "login": "Login", "logout": "Logout" } }
 
 // lang/fr.json
-{ "Welcome": "Bienvenue!" }
+{ "Welcome": "Bienvenue!", "auth": { "login": "Connexion" } }
 
 $lingua->setLocale('fr');
 $lingua->translations();
-// { "Welcome": "Bienvenue!", "Goodbye": "Goodbye!" }
+// { "Welcome": "Bienvenue!", "auth": { "login": "Connexion", "logout": "Logout" } }
 ```
 
 A missing translation file yields an empty translation set. A malformed JSON file
