@@ -49,8 +49,9 @@ describe('Locale resolution', function (): void {
     it('falls back to app locale when default is null', function (): void {
         config(['lingua.default' => null]);
         config(['app.locale' => 'de']);
+        $lingua = new Lingua($this->app);
 
-        expect($this->lingua->getLocale())->toBe('de');
+        expect($lingua->getLocale())->toBe('de');
     });
 
     it('normalizes locales from session and cookie', function (): void {

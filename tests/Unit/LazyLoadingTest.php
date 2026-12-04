@@ -64,6 +64,25 @@ describe('availableGroups', function (): void {
         expect($groups)->toBe(['auth', 'common', 'dashboard', 'validation']);
     });
 
+    it('keeps the startup app locale as default after switching locale', function (): void {
+        config([
+            'lingua.locales' => ['en', 'fr'],
+            'lingua.default' => null,
+            'app.locale' => 'en',
+        ]);
+
+        File::ensureDirectoryExists(lang_path('fr'));
+        File::put(lang_path('fr').'/auth.php', '<?php return ["login" => "Connexion"];');
+        File::put(lang_path('fr').'/messages.php', '<?php return ["hello" => "Bonjour"];');
+
+        $this->lingua->setLocale('fr');
+
+        expect($this->lingua->translationGroup('auth'))
+            ->toBe(['login' => 'Connexion', 'logout' => 'Logout'])
+            ->and($this->lingua->availableGroups())
+            ->toContain('auth', 'messages', 'validation');
+    });
+
     it('returns the union of current and default locale groups, deduplicated and sorted', function (): void {
         config([
             'lingua.locales' => ['en', 'fr'],

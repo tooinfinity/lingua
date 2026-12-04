@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 ### Fixed
 
+- **Default-locale fallback with inferred defaults** - When `lingua.default` is `null`, Lingua now keeps using the application locale configured at startup for translation fallback, even after `setLocale()` or middleware changes the active locale. `availableGroups()` includes groups from both the active and default locales (#44).
 - **Missing runtime dependency** - `inertiajs/inertia-laravel` is now declared as a runtime `require` dependency instead of `require-dev`, preventing a fatal `Class "Inertia\Inertia" not found` error for consumers who install Lingua without Inertia (#38).
 
 ## [0.3.0] - 2026-12-01

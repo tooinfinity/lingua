@@ -187,12 +187,16 @@ Lingua::getDirection();        // 'ltr' or 'rtl'
 
 When a translation key is missing in the current locale, Lingua automatically
 fills it from the default locale. This applies to both PHP translation groups
-and JSON translation files. No fallback merge occurs when the current locale
-already matches the default locale.
+and JSON translation files. If `lingua.default` is `null`, the application locale
+configured at startup is used as the default, even after the active locale
+changes. No fallback merge occurs when the current locale already matches the
+default locale.
 
 ```php
 // config/lingua.php
-'default' => 'en',
+'default' => null, // use app.locale configured at startup
+// Or set an explicit fallback locale:
+// 'default' => 'en',
 ```
 
 ```php

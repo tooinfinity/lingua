@@ -23,10 +23,24 @@ use TooInfinity\Lingua\Support\Resolvers\SessionResolver;
 
 final readonly class Lingua
 {
+    private string $applicationDefaultLocale;
+
     /**
      * @param  array<LocaleResolverInterface>|null  $resolvers
      */
-    public function __construct(private Application $app, private ?array $resolvers = null) {}
+    public function __construct(
+        private Application $app,
+        private ?array $resolvers = null,
+        ?string $applicationDefaultLocale = null,
+    ) {
+        /** @var ConfigRepository $config */
+        $config = $this->app->make(ConfigRepository::class);
+
+        /** @var string|null $locale */
+        $locale = $applicationDefaultLocale ?? $config->get('app.locale');
+
+        $this->applicationDefaultLocale = $this->normalizeLocale($locale ?? 'en');
+    }
 
     /**
      * Get the current locale.
@@ -699,7 +713,7 @@ final readonly class Lingua
     }
 
     /**
-     * Resolve the default locale, falling back to app.locale when needed.
+     * Resolve the default locale, falling back to the application locale captured at startup.
      *
      * @throws BindingResolutionException
      */
@@ -710,10 +724,8 @@ final readonly class Lingua
 
         /** @var string|null $default */
         $default = $config->get('lingua.default');
-        /** @var string $locale */
-        $locale = $config->get('app.locale', 'en');
 
-        return $this->normalizeLocale($default ?? $locale);
+        return $this->normalizeLocale($default ?? $this->applicationDefaultLocale);
     }
 
     /**
