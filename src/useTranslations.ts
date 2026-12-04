@@ -35,6 +35,15 @@ function escapeRegExp(value: string): string {
 }
 
 /**
+ * Uppercase the first Unicode code point, matching Laravel's `Str::ucfirst()`
+ * behavior for placeholder keys and values.
+ */
+function uppercaseFirst(value: string): string {
+  const [first = '', ...rest] = Array.from(value);
+  return first.toUpperCase() + rest.join('');
+}
+
+/**
  * Insert a replacement value literally, without interpreting `$&`, `$'`,
  * backreferences, backslashes or other `String.prototype.replace`
  * replacement tokens.
@@ -45,25 +54,38 @@ function literalReplacement(value: string): (match: string) => string {
 
 /**
  * Apply Laravel-style `:placeholder` replacements to a translation string,
- * matching placeholder keys literally and inserting replacement values
- * literally (no regex-metacharacter interpretation, no replacement-token
- * interpretation).
+ * including lowercase, ucfirst, and uppercase placeholder/value forms. Keys
+ * are matched literally and values are inserted literally (no regex-metacharacter
+ * interpretation, no replacement-token interpretation).
  */
 export function applyReplacements(
   value: string,
   replacements?: Record<string, string | number>
 ): string {
   if (!replacements) return value;
-  // Sort keys longest-first so a longer placeholder key (e.g. `:name_count`)
-  // is replaced before any of its prefixes (e.g. `:name`). Without this, the
-  // unanchored `:name` regex would match the leading segment of `:name_count`
-  // and corrupt it (e.g. `:name_count` → `Jane_count`). Sorting is stable, so
-  // equal-length keys keep their insertion order.
-  return Object.entries(replacements)
+
+  // Generate Laravel's :key, :Key, and :KEY forms with correspondingly cased
+  // values. Sort every generated form longest-first so a longer placeholder
+  // (e.g. :name_count / :NAME_COUNT) is replaced before any of its prefixes
+  // (e.g. :name / :NAME).
+  const variants = new Map<string, string>();
+  for (const [key, rawValue] of Object.entries(replacements)) {
+    const stringValue = String(rawValue);
+    // Match Laravel's insertion order so an exact key takes precedence when
+    // its generated case variants overlap (e.g. a key already in ucfirst case).
+    variants.set(uppercaseFirst(key), uppercaseFirst(stringValue));
+    variants.set(key.toUpperCase(), stringValue.toUpperCase());
+    variants.set(key, stringValue);
+  }
+
+  return Array.from(variants.entries())
     .sort(([a], [b]) => b.length - a.length)
     .reduce(
-      (str, [k, v]) =>
-        str.replace(new RegExp(`:${escapeRegExp(k)}`, 'g'), literalReplacement(String(v))),
+      (str, [key, replacement]) =>
+        str.replace(
+          new RegExp(`:${escapeRegExp(key)}`, 'g'),
+          literalReplacement(replacement)
+        ),
       value
     );
 }

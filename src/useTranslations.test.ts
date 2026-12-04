@@ -55,6 +55,18 @@ const linguaPageProps = (lingua?: LinguaProps): Record<string, unknown> =>
   lingua === undefined ? {} : { lingua };
 
 describe('applyReplacements (literal-safe placeholder interpolation)', () => {
+  it('replaces Laravel lowercase, ucfirst, and uppercase placeholder forms', () => {
+    expect(
+      applyReplacements(':name / :Name / :NAME', { name: 'jane doe' })
+    ).toBe('jane doe / Jane doe / JANE DOE');
+  });
+
+  it('preserves exact replacement values when generated case variants overlap', () => {
+    expect(applyReplacements(':name / :Name / :NAME', { Name: 'mIXed' })).toBe(
+      ':name / mIXed / MIXED'
+    );
+  });
+
   it('replaces a basic :name placeholder', () => {
     expect(applyReplacements('Hello :name', { name: 'Jane' })).toBe('Hello Jane');
   });
@@ -113,6 +125,13 @@ describe('applyReplacements (literal-safe placeholder interpolation)', () => {
     expect(applyReplacements('x: :$', { '$': 'z' })).toBe('x: z');
   });
 
+  it('keeps replacement-token characters literal across all placeholder forms', () => {
+    const replacement = '$& $1 \\\\$2';
+    expect(
+      applyReplacements(':name / :Name / :NAME', { name: replacement })
+    ).toBe(`${replacement} / ${replacement} / ${replacement}`);
+  });
+
   it('inserts replacement values containing $ literally (no replacement-token interpretation)', () => {
     expect(applyReplacements('v: :val', { val: '$&' })).toBe('v: $&');
     expect(applyReplacements('v: :val', { val: "$'" })).toBe("v: $'");
@@ -144,6 +163,14 @@ describe('applyReplacements (literal-safe placeholder interpolation)', () => {
     expect(
       applyReplacements(':name_count and :name', { name_count: 3, name: 'Jane' })
     ).toBe('3 and Jane');
+  });
+
+  it('preserves prefix-collision handling across Laravel case variants', () => {
+    const template = ':name_count / :Name_count / :NAME_COUNT; :name / :Name / :NAME';
+    const expected = '3 / 3 / 3; Jane / Jane / JANE';
+
+    expect(applyReplacements(template, { name: 'Jane', name_count: 3 })).toBe(expected);
+    expect(applyReplacements(template, { name_count: 3, name: 'Jane' })).toBe(expected);
   });
 
   it('is insensitive to replacement object key order for prefix collisions', () => {
@@ -201,6 +228,19 @@ describe('useTranslations', () => {
       const { result } = renderHookWith(linguaPageProps(makeLingua()));
       expect(result.current.__('messages.greeting', { name: 'Jane' })).toBe(
         'Hello Jane'
+      );
+    });
+
+    it('applies Laravel placeholder case variants through __', () => {
+      const { result } = renderHookWith(
+        linguaPageProps(
+          makeLingua({
+            translations: { messages: { greeting: ':name / :Name / :NAME' } },
+          })
+        )
+      );
+      expect(result.current.__('messages.greeting', { name: 'jane' })).toBe(
+        'jane / Jane / JANE'
       );
     });
 

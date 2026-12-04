@@ -16,7 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- None.
+- `applyReplacements()` now supports Laravel's `:Key` and `:KEY` placeholder forms, applying the matching casing to replacement values while preserving literal-safe insertion and longest-first prefix handling.
 
 ## [1.4.1] - 2026-12-02
 

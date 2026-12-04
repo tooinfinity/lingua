@@ -199,11 +199,14 @@ Translation strings may contain Laravel-style placeholders written as `:name`. P
 __('messages.greeting', { name: 'Jane' }); // "Hello Jane"
 __('messages.repeated', { name: 'Jane' }); // "Jane and Jane"
 __('count: :n', { n: 5 });                 // "count: 5"
+__('Hello :name / :Name / :NAME', { name: 'jane' }); // "Hello jane / Jane / JANE"
 ```
 
 ### Placeholder syntax
 
-- Write placeholders as `:key` in the translation string.
+- Write placeholders as `:key` in the translation string. Laravel-compatible case variants are also supported:
+  - `:Key` uppercases the first character of the key and replacement value.
+  - `:KEY` uppercases both entirely.
 - Keys are matched **literally**, so placeholder keys containing regex metacharacters (`.`, `*`, `+`, `?`, `[`, `]`, `(`, `)`, `{`, `}`, `|`, `^`, `$`, `\`) are treated as plain text, not regex patterns:
 
 ```tsx
