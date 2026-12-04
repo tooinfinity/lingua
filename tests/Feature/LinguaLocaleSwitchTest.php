@@ -11,8 +11,26 @@ it('sets session locale when posting valid locale', function (): void {
     expect(session()->get('lingua.locale'))->toBe('fr');
 });
 
+it('accepts normalized regional locale spellings', function (): void {
+    config(['lingua.locales' => ['en_US', 'fr_FR']]);
+
+    foreach (['fr-FR', 'fr_FR', 'FR-fr'] as $locale) {
+        $this->post(route('lingua.locale.update'), ['locale' => $locale])
+            ->assertRedirect();
+
+        expect(session()->get('lingua.locale'))->toBe('fr_FR');
+    }
+});
+
 it('rejects invalid locale', function (): void {
     $this->post(route('lingua.locale.update'), ['locale' => 'invalid'])
+        ->assertSessionHasErrors('locale');
+});
+
+it('rejects unsupported regional locale spellings', function (): void {
+    config(['lingua.locales' => ['en_US', 'fr_FR']]);
+
+    $this->post(route('lingua.locale.update'), ['locale' => 'de-DE'])
         ->assertSessionHasErrors('locale');
 });
 

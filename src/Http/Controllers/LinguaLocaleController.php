@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace TooInfinity\Lingua\Http\Controllers;
 
+use Closure;
 use Illuminate\Contracts\Container\BindingResolutionException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
-use Illuminate\Validation\Rule;
 use TooInfinity\Lingua\Lingua;
 
 final class LinguaLocaleController extends Controller
@@ -25,7 +25,15 @@ final class LinguaLocaleController extends Controller
     public function __invoke(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'locale' => ['required', 'string', Rule::in($this->lingua->supportedLocales())],
+            'locale' => [
+                'required',
+                'string',
+                function (string $attribute, mixed $value, Closure $fail): void {
+                    if (is_string($value) && ! $this->lingua->isLocaleSupported($value)) {
+                        $fail(__('validation.in', ['attribute' => $attribute]));
+                    }
+                },
+            ],
         ]);
 
         /** @var string $locale */

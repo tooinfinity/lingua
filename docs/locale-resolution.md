@@ -134,7 +134,9 @@ $lingua->normalizeLocale(' fr ');  // 'fr'
 ```
 
 Supported locales are normalized the same way, so `en_US` in `config('lingua.locales')`
-matches a session value of `en-us`.
+matches a session value of `en-us`. `Lingua::supportedLocales()` returns these
+canonical normalized values (for example, `fr_FR`), regardless of the spelling
+used in configuration.
 
 ## Default and fallback locale
 
@@ -263,7 +265,10 @@ opted in:
 The package registers a `POST /locale` route (name `lingua.locale.update`)
 unless `config('lingua.routes.enabled')` is `false`. The route:
 
-- Validates `locale` against `config('lingua.locales')`.
+- Accepts any locale spelling that normalizes to a configured supported locale,
+  matching `Lingua::setLocale()` (for example, `fr-FR`, `fr_FR`, and `FR-fr`
+  all select canonical locale `fr_FR`).
+- Validates `locale` against the configured supported locales.
 - Calls `Lingua::setLocale()` (session + cookie when `persist_on_set` is enabled).
 - Redirects back to the previous page.
 
