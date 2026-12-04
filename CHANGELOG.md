@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   no longer advertised or supported. Consumers must migrate to ESM imports or
   an ESM-capable bundler. This removes the unusable CJS entry point, which
   failed through the declared `@inertiajs/react` peer dependency.
+- **Major release required:** the declared minimum Node.js version is raised
+  from 18 to 20. Node 18 is outside the supported range.
 
 ### Fixed
 

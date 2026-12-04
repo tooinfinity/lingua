@@ -29,7 +29,7 @@ React bindings for [Laravel Lingua](https://github.com/tooinfinity/lingua) - sea
 
 ### Prerequisites
 
-- **Node.js** `>=18.0.0` (declared in `engines.node`; actively supported LTS releases are tested in CI)
+- **Node.js** `>=20.0.0` (declared in `engines.node`; CI tests Node 20, 22, and 24)
 - **React** `^18.0.0 || ^19.0.0` and **React DOM** `^18.0.0 || ^19.0.0`
 - **@inertiajs/react** `^2.0.0 || ^3.0.0`
   - Inertia 3 requires React 19
@@ -518,13 +518,13 @@ CI runs on every push to `main` and on every pull request targeting `main`. It i
 
 | Check | What it verifies |
 |-------|------------------|
-| **Test & build** | Strict TypeScript check (`npm run typecheck`), the automated test suite (`npm run test`, issue #21), and the production Vite build with declaration generation (`npm run build`). Runs across a Node.js × Inertia × React matrix covering the declared peer-dependency ranges. |
+| **Test & build** | Strict TypeScript check (`npm run typecheck`), the automated test suite (`npm run test`, issue #21), and the production Vite build with declaration generation (`npm run build`). Runs on Node 20, 22, and 24 across an Inertia × React matrix covering the declared peer-dependency ranges. |
 | **Published-package validation** | Packs the package with `npm pack`, verifies the tarball contains the ESM runtime and declarations (and no CJS runtime), then installs it in a clean consumer and checks the package-name ESM import succeeds while CommonJS `require()` is intentionally unavailable. Runs across Node 20/22/24 and the supported Inertia/React pairs. |
 | **Dependency audit** | Runs `npm audit --omit=dev` against the lock-file-based tree to verify the production-dependency surface is vulnerability-free. The package declares no runtime dependencies (only peer dependencies provided by consumers). Dev-tooling findings are tracked via Dependabot; any production/runtime vulnerability blocks merge, and exceptions require a documented exemption approved by a maintainer. |
 
 ### Node.js and peer-dependency matrix
 
-The Node.js matrix targets actively supported LTS releases aligned with the declared `engines.node` (`>=18.0.0`). The Inertia/React combinations validate the declared peer-dependency ranges (`@inertiajs/react ^2.0.0 \|\| ^3.0.0` with React 18/19, where Inertia 3 requires React 19).
+The package declares a minimum Node.js version of `>=20.0.0`. CI exercises Node 20, 22, and 24; this is the tested matrix, not a claim that every intervening Node.js version is tested. The Inertia/React combinations validate the declared peer-dependency ranges (`@inertiajs/react ^2.0.0 \|\| ^3.0.0` with React 18/19, where Inertia 3 requires React 19).
 
 ### Release workflow
 
