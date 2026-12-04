@@ -19,7 +19,7 @@ interface LocaleResolverInterface
      * Resolve all possible locales from the request, ordered by preference.
      *
      * This method allows resolvers to return multiple candidates in priority order.
-     * The LocaleResolverManager will iterate through these and return the first supported one.
+     * Lingua checks each candidate and returns the first supported locale.
      *
      * @return array<string> Array of locale candidates, ordered by preference
      */

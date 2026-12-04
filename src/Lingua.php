@@ -723,7 +723,8 @@ final readonly class Lingua
      *
      * Resolvers are consulted in priority order: session, cookie, then
      * `AcceptLanguageResolver` when enabled via
-     * `config('lingua.resolvers.accept_language.enabled')`.
+     * `config('lingua.resolvers.accept_language.enabled')`, followed by any
+     * classes configured in `config('lingua.resolvers.custom')`.
      *
      * @return array<LocaleResolverInterface>
      *
@@ -747,6 +748,13 @@ final readonly class Lingua
 
         if ($acceptLanguageEnabled) {
             $resolvers[] = $this->app->make(AcceptLanguageResolver::class);
+        }
+
+        /** @var array<class-string<LocaleResolverInterface>> $customResolverClasses */
+        $customResolverClasses = $config->get('lingua.resolvers.custom', []);
+
+        foreach ($customResolverClasses as $resolverClass) {
+            $resolvers[] = $this->app->make($resolverClass);
         }
 
         return $resolvers;

@@ -22,6 +22,9 @@ APIs belong to their respective adapters (for example `@tooinfinity/lingua-react
       (language ranges and quality values), when
       `config('lingua.resolvers.accept_language.enabled')` is `true`
       (default `false`).
+   4. Custom resolvers listed in `config('lingua.resolvers.custom')`, in the
+      configured order (default `[]`). Each class is resolved through Laravel's
+      container, so constructor dependencies are injected.
 
    Each resolver returns its candidates in preference order. The first candidate
    that normalizes to a supported locale wins.
@@ -50,6 +53,54 @@ candidates cannot be read and only session / config resolution applies:
 session()->put('lingua.locale', 'en');
 $lingua->getLocale(); // 'en'
 ```
+
+### Adding a custom resolver
+
+Implement `LocaleResolverInterface` and return candidate locales in preference
+order from `resolveAll()`. Lingua normalizes candidates and skips unsupported
+locales before trying the next candidate or resolver.
+
+```php
+<?php
+
+namespace App\Support\Resolvers;
+
+use Illuminate\Http\Request;
+use TooInfinity\Lingua\Contracts\LocaleResolverInterface;
+
+final class ProfileLocaleResolver implements LocaleResolverInterface
+{
+    public function resolve(Request $request): ?string
+    {
+        return $request->user()?->preferred_locale;
+    }
+
+    public function resolveAll(Request $request): array
+    {
+        $locale = $this->resolve($request);
+
+        return $locale === null ? [] : [$locale];
+    }
+}
+```
+
+Register the class in your published `config/lingua.php` after the built-in
+resolver options. Custom resolvers run after session, cookie, and the optional
+Accept-Language resolver, so they do not change the built-in precedence:
+
+```php
+'resolvers' => [
+    // ... session, cookie, and accept_language options
+    'custom' => [
+        App\Support\Resolvers\ProfileLocaleResolver::class,
+    ],
+],
+```
+
+Laravel's container constructs each custom resolver, including injecting any
+constructor dependencies. To give a custom resolver higher priority than a
+built-in resolver, use the existing `Lingua` constructor resolver override when
+constructing your own instance.
 
 ## Supported locales
 

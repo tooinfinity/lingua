@@ -3,7 +3,9 @@
 declare(strict_types=1);
 
 use Illuminate\Http\Request;
+use TooInfinity\Lingua\Contracts\LocaleResolverInterface;
 use TooInfinity\Lingua\Lingua;
+use TooInfinity\Lingua\Tests\Fixtures\ConfigBackedLocaleResolver;
 
 beforeEach(function (): void {
     $this->lingua = app(Lingua::class);
@@ -73,6 +75,139 @@ describe('Locale resolution', function (): void {
         $request->cookies->set('lingua_locale', 'fr');
 
         expect($this->lingua->getLocale($request))->toBe('fr');
+    });
+
+    describe('Custom resolvers', function (): void {
+        it('resolves configured custom resolvers through the container', function (): void {
+            config([
+                'lingua.locales' => ['en', 'fr'],
+                'lingua.resolvers.custom' => [],
+                'test.custom_resolver_candidates' => ['fr'],
+            ]);
+
+            config(['lingua.resolvers.custom' => [ConfigBackedLocaleResolver::class]]);
+
+            expect($this->lingua->getLocale())->toBe('fr');
+        });
+
+        it('tries custom resolvers in configured order', function (): void {
+            config([
+                'lingua.locales' => ['en', 'fr', 'es'],
+                'lingua.resolvers.custom' => [],
+            ]);
+
+            $first = new class implements LocaleResolverInterface
+            {
+                public bool $resolved = false;
+
+                public function resolve(Request $request): ?string
+                {
+                    return null;
+                }
+
+                /** @return array<string> */
+                public function resolveAll(Request $request): array
+                {
+                    $this->resolved = true;
+
+                    return ['fr'];
+                }
+            };
+
+            $second = new class implements LocaleResolverInterface
+            {
+                public bool $resolved = false;
+
+                public function resolve(Request $request): ?string
+                {
+                    return null;
+                }
+
+                /** @return array<string> */
+                public function resolveAll(Request $request): array
+                {
+                    $this->resolved = true;
+
+                    return ['es'];
+                }
+            };
+
+            app()->instance($first::class, $first);
+            app()->instance($second::class, $second);
+            config(['lingua.resolvers.custom' => [$first::class, $second::class]]);
+
+            expect($this->lingua->getLocale())->toBe('fr')
+                ->and($first->resolved)->toBeTrue()
+                ->and($second->resolved)->toBeFalse();
+        });
+
+        it('skips unsupported candidates and continues through custom resolvers', function (): void {
+            config([
+                'lingua.locales' => ['en', 'fr', 'es'],
+                'lingua.resolvers.custom' => [],
+            ]);
+
+            $unsupportedResolver = new class implements LocaleResolverInterface
+            {
+                public function resolve(Request $request): ?string
+                {
+                    return null;
+                }
+
+                /** @return array<string> */
+                public function resolveAll(Request $request): array
+                {
+                    return ['de'];
+                }
+            };
+
+            $supportedResolver = new class implements LocaleResolverInterface
+            {
+                public function resolve(Request $request): ?string
+                {
+                    return null;
+                }
+
+                /** @return array<string> */
+                public function resolveAll(Request $request): array
+                {
+                    return ['es'];
+                }
+            };
+
+            app()->instance($unsupportedResolver::class, $unsupportedResolver);
+            app()->instance($supportedResolver::class, $supportedResolver);
+            config(['lingua.resolvers.custom' => [$unsupportedResolver::class, $supportedResolver::class]]);
+
+            expect($this->lingua->getLocale())->toBe('es');
+        });
+
+        it('keeps built-in resolvers ahead of custom resolvers', function (): void {
+            config([
+                'lingua.locales' => ['en', 'fr', 'es'],
+                'lingua.resolvers.custom' => [],
+            ]);
+            session()->put('lingua.locale', 'fr');
+
+            $resolver = new class implements LocaleResolverInterface
+            {
+                public function resolve(Request $request): ?string
+                {
+                    return null;
+                }
+
+                /** @return array<string> */
+                public function resolveAll(Request $request): array
+                {
+                    return ['es'];
+                }
+            };
+
+            app()->instance($resolver::class, $resolver);
+            config(['lingua.resolvers.custom' => [$resolver::class]]);
+
+            expect($this->lingua->getLocale())->toBe('fr');
+        });
     });
 
     describe('Accept-Language resolver', function (): void {
