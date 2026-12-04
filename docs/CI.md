@@ -8,14 +8,20 @@ The workflow runs on every push to `main` and on every pull request targeting `m
 
 Third-party actions are pinned to immutable commit SHAs (with version comments) and dependency cache keys include `composer.lock` / `composer.json` hashes so dependency changes always bust the cache.
 
+## Dependency resolution
+
+`composer.lock` is committed to pin the reviewed dependency set used by the stable `validate`, `quality`, and `audit` jobs. Composer installs from the lock file by default; `composer validate --strict` in `validate` ensures the lock remains consistent with `composer.json`, and the audit explicitly uses `--locked`. The lock file is for this repository's CI and development environment; downstream library consumers continue to resolve dependencies from the package constraints in `composer.json`.
+
+The `test` compatibility matrix is intentionally different: it updates dependencies for each Laravel/Inertia combination using `--prefer-lowest` or `--prefer-stable`. This tests the declared compatibility range rather than the committed stable lock-file set.
+
 ## Jobs
 
 | Job | Purpose | Runs on |
 |-----|---------|---------|
 | `validate` | Validates `composer.json` and proves the committed `composer.lock` is consistent and installable (`composer validate --strict` + `composer install`). | `ubuntu-latest`, PHP 8.4 |
-| `quality` | Runs the complete project quality suite — the same checks available locally via `composer test`: Pint (`--test`), Pest type coverage (`--exactly=100`), Pest unit tests + coverage (`--coverage --exactly=100`), PHPStan (level `max`), and Rector dry-run. Thresholds are not weakened. | `ubuntu-latest`, PHP 8.4, stable dependencies |
-| `test` | Compatibility matrix across the supported PHP/Laravel/Inertia versions declared in `composer.json` (PHP 8.4; Laravel 12.x + Inertia 2.x + Testbench 10.x; Laravel 13.x + Inertia 3.x + Testbench 11.x), each with `prefer-lowest` and `prefer-stable` dependencies, on Ubuntu and Windows. Runs `composer test:unit`. Job names encode the PHP, OS, Laravel, and dependency combination so failures identify exactly which combination failed. | matrix |
-| `audit` | Runs `composer audit` to detect known vulnerabilities in installed Composer dependencies. Fails on any actionable vulnerability. | `ubuntu-latest`, PHP 8.4 |
+| `quality` | Installs the committed lock file and runs the complete project quality suite — the same checks available locally via `composer test`: Pint (`--test`), Pest type coverage (`--exactly=100`), Pest unit tests + coverage (`--coverage --exactly=100`), PHPStan (level `max`), and Rector dry-run. Thresholds are not weakened. | `ubuntu-latest`, PHP 8.4, locked dependencies |
+| `test` | Compatibility matrix across the supported PHP/Laravel/Inertia versions declared in `composer.json` (PHP 8.4; Laravel 12.x + Inertia 2.x + Testbench 10.x; Laravel 13.x + Inertia 3.x + Testbench 11.x), each with `prefer-lowest` and `prefer-stable` dependencies, on Ubuntu and Windows. Resolves each set from the manifest, independent of the committed lock file, then runs `composer test:unit`. Job names encode the PHP, OS, Laravel, and dependency combination so failures identify exactly which combination failed. | matrix |
+| `audit` | Installs only production dependencies from the committed lock file and audits the locked production dependency set (`composer install --no-dev`, `composer audit --no-dev --locked`). Dev-tool advisories do not block this production-security gate; they must be triaged separately. | `ubuntu-latest`, PHP 8.4 |
 
 All jobs are independent and run in parallel, so each reports its own failure without being blocked by another job.
 
@@ -28,7 +34,7 @@ Maintainers should require the following status checks on the `main` branch (via
 3. **`Tests / Tests P8.4 - L... - ... - ...`** (`test`) — every matrix combination must pass
 4. **`Tests / Composer dependency security audit`** (`audit`)
 
-Do not merge a pull request unless all required checks are green. If `audit` reports a vulnerability, either fix it or document a narrowly scoped exception — do not broadly suppress audit findings.
+Do not merge a pull request unless all required checks are green. If `audit` reports a production dependency vulnerability, either fix it or document a narrowly scoped exception — do not broadly suppress audit findings. Advisories in dev-only tooling are outside this blocking job and should be assessed separately.
 
 ## Local parity
 

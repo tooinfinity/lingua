@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 ### Fixed
 
+- **Reproducible Composer CI dependencies** - Committed `composer.lock` and updated stable CI jobs to install the pinned dependency set; the blocking security audit now targets production dependencies only (#50).
 - **Locale-switch spelling normalization** - The `POST /locale` endpoint now accepts hyphenated, underscored, and case-variant spellings for supported locales, matching `Lingua::setLocale()` behavior (#48).
 - **Accept-Language locale negotiation** - The opt-in resolver now excludes ranges with `q=0` and falls back through progressively broader language subtags (for example, `en-US` to `en`), preserving quality and header ordering (#46).
 - **Nested JSON translations and fallback** - JSON translation objects, including nested objects, are now returned as associative arrays, and fallback recursively fills missing nested keys from the default locale (#45).
