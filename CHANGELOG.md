@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 ### Fixed
 
+- **Accept-Language locale negotiation** - The opt-in resolver now excludes ranges with `q=0` and falls back through progressively broader language subtags (for example, `en-US` to `en`), preserving quality and header ordering (#46).
 - **Nested JSON translations and fallback** - JSON translation objects, including nested objects, are now returned as associative arrays, and fallback recursively fills missing nested keys from the default locale (#45).
 - **Default-locale fallback with inferred defaults** - When `lingua.default` is `null`, Lingua now keeps using the application locale configured at startup for translation fallback, even after `setLocale()` or middleware changes the active locale. `availableGroups()` includes groups from both the active and default locales (#44).
 - **Missing runtime dependency** - `inertiajs/inertia-laravel` is now declared as a runtime `require` dependency instead of `require-dev`, preventing a fatal `Class "Inertia\Inertia" not found` error for consumers who install Lingua without Inertia (#38).

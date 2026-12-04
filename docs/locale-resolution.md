@@ -186,11 +186,14 @@ HTTP `Accept-Language` request header and negotiates the locale against
 `config('lingua.locales')`:
 
 - Language ranges are parsed and sorted by quality value (`q`), defaulting to
-  `1.0` when omitted.
-- Each candidate is normalized (hyphens to underscores, case normalization) via
-  `Lingua::normalizeLocale()` before being matched against supported locales.
+  `1.0` when omitted. Ranges with `q=0` are excluded as not acceptable.
+- Each positive-quality range is tried exactly first, then progressively broader
+  subtags (for example, `en-US` then `en`). Candidates are normalized (hyphens
+  to underscores, case normalization) via `Lingua::normalizeLocale()` before
+  being matched against supported locales.
 - The first supported candidate wins; otherwise Lingua falls through to the
-  default locale.
+  default locale. Wildcard (`*`) ranges are ignored because the resolver does
+  not expand them into configured locales.
 
 The resolver is disabled by default, so existing behavior is unchanged unless
 opted in:

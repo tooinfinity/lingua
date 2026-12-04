@@ -27,8 +27,10 @@ final readonly class AcceptLanguageResolver implements LocaleResolverInterface
             return [];
         }
 
-        /** @var array{tag: string, quality: float, index: int}[] $candidates */
-        $candidates = [];
+        /** @var array{tag: string, quality: float, index: int}[] $ranges */
+        $ranges = [];
+        /** @var array<string, true> $excludedTags */
+        $excludedTags = [];
         $index = 0;
 
         foreach (explode(',', $header) as $part) {
@@ -65,25 +67,47 @@ final readonly class AcceptLanguageResolver implements LocaleResolverInterface
                 }
             }
 
-            $candidates[] = [
+            $rangeIndex = $index++;
+
+            if ($quality <= 0.0) {
+                $excludedTags[strtolower($languageTag)] = true;
+
+                continue;
+            }
+
+            $ranges[] = [
                 'tag' => $languageTag,
                 'quality' => $quality,
-                'index' => $index++,
+                'index' => $rangeIndex,
             ];
         }
 
         // Sort by quality descending; preserve header order for equal qualities.
         uasort(
-            $candidates,
+            $ranges,
             fn (array $a, array $b): int => $b['quality'] <=> $a['quality']
                 ?: $a['index'] <=> $b['index'],
         );
 
-        return array_values(
-            array_map(
-                fn (array $candidate): string => $candidate['tag'],
-                $candidates,
-            ),
-        );
+        $candidates = [];
+        $seen = [];
+
+        foreach ($ranges as $range) {
+            $subtags = explode('-', $range['tag']);
+
+            while ($subtags !== []) {
+                $candidate = implode('-', $subtags);
+                $normalizedCandidate = strtolower($candidate);
+
+                if (! isset($excludedTags[$normalizedCandidate]) && ! isset($seen[$normalizedCandidate])) {
+                    $candidates[] = $candidate;
+                    $seen[$normalizedCandidate] = true;
+                }
+
+                array_pop($subtags);
+            }
+        }
+
+        return $candidates;
     }
 }
