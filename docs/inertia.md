@@ -7,11 +7,20 @@ not to this core documentation.
 
 ## Architecture
 
-The `LinguaMiddleware` owns locale resolution and shares a single,
-framework-neutral payload under the `lingua` key of every Inertia page. This
-payload is the public boundary between the PHP package and any frontend adapter.
-It contains no React- or Vue-specific assumptions, so the same payload can be
-consumed by a Vue or other adapter without changing the PHP package.
+`Lingua::payload()` composes the public, frontend-framework-neutral payload.
+`LinguaMiddleware` shares that same value under the `lingua` key of Inertia pages,
+so Inertia adapters do not need to reimplement the contract. Applications using
+Blade, Livewire, an API, or another frontend can retrieve it directly:
+
+```php
+$payload = app(\TooInfinity\Lingua\Lingua::class)->payload();
+// Or use the facade: \TooInfinity\Lingua\Facades\Lingua::payload();
+```
+
+This package is a Laravel package, not a framework-independent PHP library, and
+`inertiajs/inertia-laravel` remains a runtime dependency. The payload API itself
+does not require an application to use the Inertia middleware or a frontend
+adapter.
 
 ## Page-prop payload
 
@@ -47,6 +56,18 @@ The `translations` shape depends on the configured `translation_driver`:
 
 - `php` (default): groups keyed by file name — `{ "messages": { ... }, "validation": { ... } }`.
 - `json`: a key-value map; nested JSON objects become associative arrays in PHP — `{ "Welcome!": "Welcome!", "auth": { "login": "Login" } }`.
+
+Pass PHP group names to limit the payload, or an empty list to omit translations:
+
+```php
+$payload = app(\TooInfinity\Lingua\Lingua::class)->payload(['dashboard', 'common']);
+$empty = app(\TooInfinity\Lingua\Lingua::class)->payload([]);
+```
+
+Omitting the argument includes all translations. `lingua.excluded_groups` is
+applied to PHP payloads only; those groups remain available through the
+server-side translation APIs. JSON translations are ungrouped, so group-limited
+loading is not applicable to that driver.
 
 ## Consuming the payload
 

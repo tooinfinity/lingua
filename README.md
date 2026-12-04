@@ -105,9 +105,11 @@ Detailed guides live in [`docs/`](./docs):
 ## Architecture
 
 The `lingua` core package owns locale resolution, translation loading, fallback
-behavior, and the shared Inertia payload contract. It is intentionally
-framework-neutral, so installing it never requires React or any other frontend
-framework.
+behavior, and the shared payload contract. The payload schema is
+frontend-framework-neutral and is available through `Lingua::payload()`. The
+Inertia middleware publishes that same payload to page props. This remains a
+Laravel package and currently requires `inertiajs/inertia-laravel` as a runtime
+dependency; the React adapter is separate and is not required for non-React use.
 
 | Adapter | Package | Install command |
 |---------|---------|-----------------|
@@ -179,6 +181,7 @@ Lingua::translations();        // Get all translations
 Lingua::translationsFor(['common', 'validation']); // Get specific groups
 Lingua::translationGroup('auth'); // Get a single group
 Lingua::availableGroups();     // List available groups
+Lingua::payload();             // Get the composed adapter payload
 Lingua::isRtl();               // Is the current locale RTL?
 Lingua::getDirection();        // 'ltr' or 'rtl'
 ```
@@ -209,8 +212,8 @@ Lingua::translationGroup('auth');
 
 ## Inertia Page-Prop Contract
 
-The `LinguaMiddleware` shares a single, framework-neutral payload under the
-`lingua` key of every Inertia page:
+`Lingua::payload()` returns the framework-neutral payload. The middleware
+shares that same value under the `lingua` key of every Inertia page:
 
 ```json
 {

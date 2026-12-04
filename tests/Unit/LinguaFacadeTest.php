@@ -24,3 +24,13 @@ it('can get supported locales via facade', function (): void {
 it('can get translations via facade', function (): void {
     expect(Lingua::translations())->toBeArray();
 });
+
+it('can get the public payload via facade', function (): void {
+    expect(Lingua::payload())->toHaveKeys([
+        'locale',
+        'locales',
+        'translations',
+        'direction',
+        'isRtl',
+    ]);
+});

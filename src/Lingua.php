@@ -288,6 +288,60 @@ final readonly class Lingua
     }
 
     /**
+     * Get the public Lingua payload for use by application adapters.
+     *
+     * When groups are omitted, all translations are included. Passing a group
+     * list limits PHP translations to those groups; an empty list includes no
+     * translations. Configured excluded groups are omitted from PHP payloads
+     * but remain available through the server-side translation APIs.
+     *
+     * @param  array<string>|null  $groups
+     * @return array{locale: string, locales: array<string>, translations: array<string, mixed>, direction: string, isRtl: bool}
+     *
+     * @throws BindingResolutionException
+     * @throws FileNotFoundException
+     * @throws InvalidTranslationGroupException
+     * @throws MalformedTranslationFileException
+     */
+    public function payload(?array $groups = null): array
+    {
+        $locale = $this->getLocale();
+
+        /** @var ConfigRepository $config */
+        $config = $this->app->make(ConfigRepository::class);
+
+        /** @var string $driver */
+        $driver = $config->get('lingua.translation_driver', 'php');
+
+        /** @var array<string> $excludedGroups */
+        $excludedGroups = $config->get('lingua.excluded_groups', []);
+
+        if ($groups === null) {
+            $translations = $this->translations();
+
+            if ($driver !== 'json' && $excludedGroups !== []) {
+                $translations = array_diff_key($translations, array_fill_keys($excludedGroups, true));
+            }
+        } else {
+            $groupsToLoad = $groups;
+
+            if ($driver !== 'json' && $excludedGroups !== []) {
+                $groupsToLoad = array_values(array_diff($groups, $excludedGroups));
+            }
+
+            $translations = $this->translationsFor($groupsToLoad);
+        }
+
+        return [
+            'locale' => $locale,
+            'locales' => $this->supportedLocales(),
+            'translations' => $translations,
+            'direction' => $this->getDirection($locale),
+            'isRtl' => $this->isRtl($locale),
+        ];
+    }
+
+    /**
      * Check if a locale uses right-to-left text direction.
      *
      * When no locale is provided, checks the current locale.
