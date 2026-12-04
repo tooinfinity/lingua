@@ -127,13 +127,24 @@ Without group parameters, all translations are shared:
 
 ```php
 Route::middleware(['web', 'lingua'])->get('/dashboard', function () {
-    // All groups are shared.
+    // All groups are shared unless excluded_groups is configured.
 });
 ```
 
-The middleware always shares `locale`, `locales`, `direction`, and `isRtl`,
-regardless of which translation groups are loaded. See the
-[Inertia integration guide](./inertia.md).
+Use `excluded_groups` in `config/lingua.php` to keep server-only PHP groups out
+of middleware-shared payloads:
+
+```php
+'excluded_groups' => ['internal', 'admin'],
+```
+
+Excluded groups are omitted from eager sharing and are ignored when explicitly
+listed as lazy middleware parameters. This setting affects only middleware
+sharing; `Lingua::translations()`, `translationGroup()`, and `translationsFor()`
+remain available to server-side code. JSON translations have no group concept,
+so `excluded_groups` does not filter the JSON map. The middleware always shares
+`locale`, `locales`, `direction`, and `isRtl`, regardless of which translation
+groups are loaded. See the [Inertia integration guide](./inertia.md).
 
 ## Missing keys and fallback lookup
 

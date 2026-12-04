@@ -62,10 +62,25 @@ final readonly class LinguaMiddleware
      */
     private function resolveTranslations(array $middlewareGroups): array
     {
+        /** @var array<string> $excludedGroups */
+        $excludedGroups = config('lingua.excluded_groups', []);
+
         if ($middlewareGroups === []) {
-            return $this->lingua->translations();
+            $translations = $this->lingua->translations();
+
+            if (config('lingua.translation_driver', 'php') === 'json' || $excludedGroups === []) {
+                return $translations;
+            }
+
+            return array_diff_key($translations, array_fill_keys($excludedGroups, true));
         }
 
-        return $this->lingua->translationsFor($middlewareGroups);
+        if (config('lingua.translation_driver', 'php') === 'json' || $excludedGroups === []) {
+            return $this->lingua->translationsFor($middlewareGroups);
+        }
+
+        $groups = array_values(array_diff($middlewareGroups, $excludedGroups));
+
+        return $this->lingua->translationsFor($groups);
     }
 }
