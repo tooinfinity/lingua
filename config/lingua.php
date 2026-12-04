@@ -102,6 +102,19 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Frontend Translation Groups
+    |--------------------------------------------------------------------------
+    |
+    | PHP translation groups to omit from the translations shared by the
+    | middleware. These groups remain available to server-side Lingua APIs.
+    | JSON translations have no group concept, so this option does not affect
+    | the JSON driver.
+    |
+    */
+    'excluded_groups' => [],
+
+    /*
+    |--------------------------------------------------------------------------
     | RTL (Right-to-Left) Locales
     |--------------------------------------------------------------------------
     |

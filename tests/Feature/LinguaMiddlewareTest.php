@@ -87,6 +87,95 @@ it('shares translations via inertia', function (): void {
     expect($linguaData['locales'])->toBe(['en', 'fr', 'es']);
 });
 
+it('shares all php groups by default', function (): void {
+    File::ensureDirectoryExists(lang_path('en'));
+    File::put(lang_path('en/common.php'), '<?php return ["welcome" => "Welcome"];');
+    File::put(lang_path('en/internal.php'), '<?php return ["code" => "Internal only"];');
+
+    try {
+        $response = $this->get('/test-lingua');
+
+        $response->assertOk()
+            ->assertJsonPath('lingua.translations.common.welcome', 'Welcome')
+            ->assertJsonPath('lingua.translations.internal.code', 'Internal only');
+    } finally {
+        File::deleteDirectory(lang_path());
+    }
+});
+
+it('excludes configured php groups from eager middleware sharing after fallback merge', function (): void {
+    config([
+        'lingua.locales' => ['en', 'fr'],
+        'lingua.default' => 'en',
+        'lingua.excluded_groups' => ['internal'],
+    ]);
+    File::ensureDirectoryExists(lang_path('en'));
+    File::put(lang_path('en/common.php'), '<?php return ["welcome" => "Welcome", "fallback" => "Fallback value"];');
+    File::put(lang_path('en/internal.php'), '<?php return ["code" => "Internal only"];');
+    File::ensureDirectoryExists(lang_path('fr'));
+    File::put(lang_path('fr/common.php'), '<?php return ["welcome" => "Bienvenue"];');
+    session()->put('lingua.locale', 'fr');
+
+    try {
+        $response = $this->get('/test-lingua');
+
+        $response->assertOk()
+            ->assertJsonPath('lingua.translations.common.welcome', 'Bienvenue')
+            ->assertJsonPath('lingua.translations.common.fallback', 'Fallback value')
+            ->assertJsonMissingPath('lingua.translations.internal');
+    } finally {
+        File::deleteDirectory(lang_path());
+    }
+});
+
+it('excludes configured php groups requested by lazy middleware', function (): void {
+    config(['lingua.excluded_groups' => ['internal']]);
+    File::ensureDirectoryExists(lang_path('en'));
+    File::put(lang_path('en/common.php'), '<?php return ["welcome" => "Welcome"];');
+    File::put(lang_path('en/internal.php'), '<?php return ["code" => "Internal only"];');
+
+    Route::middleware(['web', 'lingua:internal,common'])->get('/test-lingua-lazy-excluded', function () {
+        $shared = Inertia::getShared();
+        $linguaData = isset($shared['lingua']) && is_callable($shared['lingua'])
+            ? $shared['lingua']()
+            : ($shared['lingua'] ?? null);
+
+        return response()->json(['lingua' => $linguaData]);
+    });
+
+    try {
+        $response = $this->get('/test-lingua-lazy-excluded');
+
+        $response->assertOk()
+            ->assertJsonPath('lingua.translations.common.welcome', 'Welcome')
+            ->assertJsonMissingPath('lingua.translations.internal');
+    } finally {
+        File::deleteDirectory(lang_path());
+    }
+});
+
+it('does not apply excluded groups to json translations', function (): void {
+    config([
+        'lingua.translation_driver' => 'json',
+        'lingua.excluded_groups' => ['internal'],
+    ]);
+    File::ensureDirectoryExists(lang_path());
+    File::put(lang_path('en.json'), json_encode([
+        'internal' => 'JSON value',
+        'Welcome' => 'Welcome!',
+    ]));
+
+    try {
+        $response = $this->get('/test-lingua');
+
+        $response->assertOk()
+            ->assertJsonPath('lingua.translations.internal', 'JSON value')
+            ->assertJsonPath('lingua.translations.Welcome', 'Welcome!');
+    } finally {
+        File::deleteDirectory(lang_path());
+    }
+});
+
 it('shares ltr direction for english locale', function (): void {
     session()->put('lingua.locale', 'en');
 

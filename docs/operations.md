@@ -66,6 +66,19 @@ must contain an object of key-value pairs; arrays and non-object payloads throw
 `MalformedTranslationFileException`. Missing files yield empty translation sets
 rather than errors.
 
+By default, middleware shares every PHP translation group with the frontend.
+Configure `excluded_groups` in `config/lingua.php` to prevent server-only groups
+from being included in eager or lazy middleware payloads:
+
+```php
+'excluded_groups' => ['internal', 'admin'],
+```
+
+This protects middleware-shared payloads only; server-side Lingua APIs can still
+load those groups. JSON translations are a flat map, not groups, so this option
+does not filter JSON payloads. See [translation loading](./translations.md#middleware-driven-lazy-loading)
+for details.
+
 ### Locale switching
 
 The `POST /locale` route validates the requested locale against the configured
