@@ -34,11 +34,14 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 ### Changed
 - **Dropped Laravel 11 support** - Laravel 11 is no longer supported to make room for Laravel 13 and Inertia 3. If you are still on Laravel 11, pin `tooinfinity/lingua` to `^0.2.0` (#18).
 - **Install Command** (`php artisan lingua:install`) no longer installs `@tooinfinity/lingua-react` unconditionally. The core installer now only publishes the Laravel configuration. Install the React adapter explicitly with `php artisan lingua:install --adapter=react` (#24).
-- **Lazy loading** now respects the configured `translation_driver` instead of always loading groups through the PHP driver (#19).
+- **Middleware-driven lazy loading** now respects the configured `translation_driver` instead of always loading groups through the PHP driver (#19). Request groups with middleware parameters such as `lingua:dashboard,common`.
 
 ### Fixed
 - **Default locale normalization** - Locales are normalized consistently (e.g. `en-us` → `en_US`) so resolver matching and fallback behave predictably (#21).
 - **JSON translation loader** - Malformed JSON translation files are now reported via `MalformedTranslationFileException` (identifying the file and parse error) instead of being silently treated as an empty translation set. Missing files still return an empty set and valid empty objects load as expected (#23).
+
+### Removed
+- **Legacy lazy-loading configuration and page auto-detection** - In 0.3.0, the `lazy_loading` configuration and Inertia page-name-to-group auto-detection described in 0.2.0 were removed. Lazy loading is now requested with middleware group parameters (for example, `lingua:dashboard,common`); see the [translation loading guide](./docs/translations.md#middleware-driven-lazy-loading).
 
 ### Security
 - **Translation-group path traversal protection** - Translation-group names are validated (`^[a-zA-Z0-9_.-]+$`, no `/`, `\`, null bytes, `.`, or `..`) and the resolved path is checked with `realpath()` to confirm it stays inside the intended locale directory, blocking path traversal and symlink escape. Invalid names throw `InvalidTranslationGroupException` (#22).
@@ -53,13 +56,6 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
   - Provides informative console output with progress indicators
   - Graceful error handling with clear failure messages
 
-- **Lazy Loading for Translations**
-  - Enable with `lazy_loading.enabled => true` in config
-  - Auto-detects Inertia page and loads matching translation groups
-  - Page name to translation mapping (e.g., `Pages/Users/Index` → `users.php`)
-  - Default groups always loaded (`common`, etc.)
-  - In-memory and persistent caching support
-  
 - **Locale Management**
   - `Lingua::getLocale()` - Get the current locale from session/cookie
   - `Lingua::setLocale($locale)` - Set and persist locale in session
@@ -103,7 +99,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 - **React Package** (`@tooinfinity/lingua-react`)
   - `useTranslations()` hook for accessing translations in React components
   - Full TypeScript support
-  - Compatible with React 18 & 19, Inertia.js 1.x & 2.x
+  - At the time of the 0.2.0 release, listed compatibility with React 18 & 19 and Inertia.js 1.x & 2.x; see the [README support matrix](./README.md#supported-versions) for currently supported Laravel and Inertia versions.
 
 - **Comprehensive Test Suite**
   - Feature tests for middleware, locale switching, install command, route configuration

@@ -166,15 +166,17 @@ default locale.
 
 ## Available groups
 
-`Lingua::availableGroups()` returns the sorted list of PHP group file names for
-the current locale:
+`Lingua::availableGroups()` returns the sorted, deduplicated union of PHP group
+file names in the current locale and, when different, the default locale. This
+matches the groups resolvable via `translationGroup()` after default-locale
+fallback:
 
 ```php
 $lingua->availableGroups(); // ['auth', 'common', 'dashboard', 'validation']
 ```
 
-It returns `[]` when the locale directory does not exist. Groups are resolved
-for the current locale only.
+It returns `[]` when neither locale has a translation directory containing
+PHP group files.
 
 ## Security constraints for translation-group loading
 
