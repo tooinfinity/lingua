@@ -512,7 +512,7 @@ MIT License. See [LICENSE.md](LICENSE.md).
 
 ## Continuous integration
 
-CI runs on every push to `main` and on every pull request targeting `main`. It is the pull-request and release gate for the `@tooinfinity/lingua-react` package.
+CI runs on every push to `main` and on every pull request targeting `main`. It is the pull-request gate for the `@tooinfinity/lingua-react` package. Releases and manual publish dry runs use the separate `Publish to npm` workflow.
 
 ### CI checks
 
@@ -525,6 +525,10 @@ CI runs on every push to `main` and on every pull request targeting `main`. It i
 ### Node.js and peer-dependency matrix
 
 The Node.js matrix targets actively supported LTS releases aligned with the declared `engines.node` (`>=18.0.0`). The Inertia/React combinations validate the declared peer-dependency ranges (`@inertiajs/react ^2.0.0 \|\| ^3.0.0` with React 18/19, where Inertia 3 requires React 19).
+
+### Release workflow
+
+Before publishing or packing a manual dry run, the `Publish to npm` workflow installs dependencies, runs `npm run typecheck`, `npm run test`, and `npm run build`. A manual dispatch with `dry_run: true` then runs `npm pack --dry-run` without publishing. The npm latest-version check runs only after a real publish (release event or manual non-dry-run dispatch).
 
 ### Required status checks before merging
 

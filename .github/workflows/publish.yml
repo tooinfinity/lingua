@@ -37,6 +37,12 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Type check
+        run: npm run typecheck
+
+      - name: Run tests
+        run: npm run test
+
       - name: Build
         run: npm run build
 
@@ -55,9 +61,9 @@ jobs:
     name: Verify npm latest matches released version
     needs: publish
     runs-on: ubuntu-latest
-    # Runs on release-published and manual workflow_dispatch publishes.
+    # Verify the npm dist-tag only after a real publish, never after a dry run.
     if: |
-      github.event_name == 'release' || github.event_name == 'workflow_dispatch'
+      github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.dry_run != true)
     steps:
       - name: Checkout code
         uses: actions/checkout@900f2210b1d28bbbd0bd22d17926b9e224e8f231 # v6

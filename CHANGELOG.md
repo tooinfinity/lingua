@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The npm publish workflow now runs type checks and tests before release packaging. Manual dry runs skip the post-publish version-skew check.
 - `applyReplacements()` now supports Laravel's `:Key` and `:KEY` placeholder forms, applying the matching casing to replacement values while preserving literal-safe insertion and longest-first prefix handling.
 
 ## [1.4.1] - 2026-12-02
