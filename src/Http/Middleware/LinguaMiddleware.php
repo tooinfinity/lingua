@@ -6,7 +6,6 @@ namespace TooInfinity\Lingua\Http\Middleware;
 
 use Closure;
 use Illuminate\Contracts\Container\BindingResolutionException;
-use Illuminate\Contracts\Filesystem\FileNotFoundException;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Symfony\Component\HttpFoundation\Response;
@@ -40,47 +39,10 @@ final readonly class LinguaMiddleware
 
         $middlewareGroups = $groups;
 
-        Inertia::share('lingua', fn (): array => [
-            'locale' => $this->lingua->getLocale($request),
-            'locales' => $this->lingua->supportedLocales(),
-            'translations' => $this->resolveTranslations($middlewareGroups),
-            'direction' => $this->lingua->getDirection(),
-            'isRtl' => $this->lingua->isRtl(),
-        ]);
+        Inertia::share('lingua', fn (): array => $this->lingua->payload(
+            $middlewareGroups === [] ? null : $middlewareGroups,
+        ));
 
         return $next($request);
-    }
-
-    /**
-     * Resolve translations based on middleware groups.
-     *
-     * @param  array<string>  $middlewareGroups  Groups specified via middleware parameters
-     * @return array<string, mixed>
-     *
-     * @throws BindingResolutionException
-     * @throws FileNotFoundException
-     */
-    private function resolveTranslations(array $middlewareGroups): array
-    {
-        /** @var array<string> $excludedGroups */
-        $excludedGroups = config('lingua.excluded_groups', []);
-
-        if ($middlewareGroups === []) {
-            $translations = $this->lingua->translations();
-
-            if (config('lingua.translation_driver', 'php') === 'json' || $excludedGroups === []) {
-                return $translations;
-            }
-
-            return array_diff_key($translations, array_fill_keys($excludedGroups, true));
-        }
-
-        if (config('lingua.translation_driver', 'php') === 'json' || $excludedGroups === []) {
-            return $this->lingua->translationsFor($middlewareGroups);
-        }
-
-        $groups = array_values(array_diff($middlewareGroups, $excludedGroups));
-
-        return $this->lingua->translationsFor($groups);
     }
 }

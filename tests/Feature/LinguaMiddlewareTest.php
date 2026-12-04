@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 use TooInfinity\Lingua\Http\Middleware\LinguaMiddleware;
+use TooInfinity\Lingua\Lingua;
 
 beforeEach(function (): void {
     // Set up a simple route that returns JSON instead of Inertia view
@@ -63,7 +64,7 @@ it('uses the startup app locale for fallback after middleware changes the active
             ->assertJsonPath('lingua.translations.auth.logout', 'Logout');
 
         expect(app()->getLocale())->toBe('fr')
-            ->and(app(TooInfinity\Lingua\Lingua::class)->availableGroups())->toContain('admin');
+            ->and(app(Lingua::class)->availableGroups())->toContain('admin');
     } finally {
         File::deleteDirectory(lang_path());
     }
@@ -85,6 +86,7 @@ it('shares translations via inertia', function (): void {
 
     expect($linguaData['locale'])->toBe('en');
     expect($linguaData['locales'])->toBe(['en', 'fr', 'es']);
+    expect($linguaData)->toBe(app(Lingua::class)->payload());
 });
 
 it('shares all php groups by default', function (): void {

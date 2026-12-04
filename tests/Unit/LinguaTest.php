@@ -605,6 +605,63 @@ describe('fallback', function (): void {
     });
 });
 
+describe('payload', function (): void {
+    it('returns the public payload for the current locale', function (): void {
+        config(['lingua.locales' => ['en', 'fr', 'ar']]);
+        File::ensureDirectoryExists(lang_path('en'));
+        File::ensureDirectoryExists(lang_path('ar'));
+        File::put(lang_path('en').'/messages.php', '<?php return ["welcome" => "Welcome", "fallback" => "Default"];');
+        File::put(lang_path('ar').'/messages.php', '<?php return ["welcome" => "مرحبا"];');
+        $this->lingua->setLocale('ar');
+
+        try {
+            $payload = $this->lingua->payload();
+
+            expect($payload)->toBe([
+                'locale' => 'ar',
+                'locales' => ['en', 'fr', 'ar'],
+                'translations' => [
+                    'messages' => ['welcome' => 'مرحبا', 'fallback' => 'Default'],
+                ],
+                'direction' => $this->lingua->getDirection(),
+                'isRtl' => $this->lingua->isRtl(),
+            ])
+                ->and($payload['direction'])->toBe('rtl')
+                ->and($payload['isRtl'])->toBeTrue();
+        } finally {
+            File::deleteDirectory(lang_path());
+        }
+    });
+
+    it('limits groups and omits excluded groups without changing server translations', function (): void {
+        config(['lingua.excluded_groups' => ['internal']]);
+        File::ensureDirectoryExists(lang_path('en'));
+        File::put(lang_path('en/dashboard.php'), '<?php return ["title" => "Dashboard"];');
+        File::put(lang_path('en/internal.php'), '<?php return ["token" => "Private"];');
+
+        try {
+            expect($this->lingua->payload(['dashboard', 'internal'])['translations'])
+                ->toBe(['dashboard' => ['title' => 'Dashboard']])
+                ->and($this->lingua->payload([])['translations'])->toBe([])
+                ->and($this->lingua->translations())->toHaveKey('internal');
+        } finally {
+            File::deleteDirectory(lang_path());
+        }
+    });
+
+    it('does not load an excluded group requested for a limited payload', function (): void {
+        config(['lingua.excluded_groups' => ['internal']]);
+        File::ensureDirectoryExists(lang_path('en'));
+        File::put(lang_path('en/internal.php'), '<?php throw new RuntimeException("Excluded group was loaded");');
+
+        try {
+            expect($this->lingua->payload(['internal'])['translations'])->toBe([]);
+        } finally {
+            File::deleteDirectory(lang_path());
+        }
+    });
+});
+
 describe('getDirection', function (): void {
     it('returns rtl for Arabic locale', function (): void {
         config(['lingua.locales' => ['en', 'ar']]);
