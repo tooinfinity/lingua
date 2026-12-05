@@ -65,7 +65,7 @@ jobs:
         run: composer test
 
   test:
-    name: Tests P${{ matrix.php }} - L${{ matrix.laravel-version }} - ${{ matrix.os }} - ${{ matrix.dependency-version }}
+    name: Tests PHP ${{ matrix.php }} - Laravel ${{ matrix.laravel-version }} - Inertia ${{ matrix.inertia-version }} - ${{ matrix.os }} - ${{ matrix.dependency-version }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -73,14 +73,17 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest]
         php: [8.4]
+        stack: [laravel-12, laravel-13]
+        dependency-version: [prefer-lowest, prefer-stable]
         include:
-          - laravel-version: "12.*"
+          - stack: laravel-12
+            laravel-version: "12.*"
             inertia-version: "2.*"
             testbench-version: "10.*"
-          - laravel-version: "13.*"
+          - stack: laravel-13
+            laravel-version: "13.*"
             inertia-version: "3.*"
             testbench-version: "11.*"
-        dependency-version: [prefer-lowest, prefer-stable]
     steps:
       - name: Checkout
         uses: actions/checkout@900f2210b1d28bbbd0bd22d17926b9e224e8f231 # v6
