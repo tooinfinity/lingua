@@ -343,6 +343,60 @@ describe('translations for php driver', function (): void {
             ->and($translations)->toHaveKey('validation');
     });
 
+    it('replaces list-valued PHP translations without mixing fallback entries in eager and lazy loading', function (): void {
+        config([
+            'lingua.locales' => ['en', 'fr'],
+            'lingua.default' => 'en',
+        ]);
+
+        File::ensureDirectoryExists(lang_path('fr'));
+        File::put(lang_path('en').'/lists.php', <<<'PHP'
+<?php return [
+    'same_length' => ['one', 'two'],
+    'different_length' => ['fallback-one', 'fallback-two'],
+    'fallback_only' => ['first', 'second'],
+    'empty_override' => ['fallback'],
+    'nested' => [
+        'labels' => ['first' => 'Default first', 'second' => 'Default second'],
+        'steps' => ['default step one', 'default step two'],
+    ],
+];
+PHP);
+        File::put(lang_path('en').'/sequence.php', "<?php return ['first', 'second'];");
+        File::put(lang_path('fr').'/sequence.php', "<?php return ['premier'];");
+        File::put(lang_path('fr').'/lists.php', <<<'PHP'
+<?php return [
+    'same_length' => ['un', 'deux'],
+    'different_length' => ['traduit'],
+    'current_only' => ['locale-specific'],
+    'empty_override' => [],
+    'nested' => [
+        'labels' => ['first' => 'Premier'],
+        'steps' => ['étape'],
+    ],
+];
+PHP);
+
+        $this->lingua->setLocale('fr');
+
+        $expected = [
+            'same_length' => ['un', 'deux'],
+            'different_length' => ['traduit'],
+            'fallback_only' => ['first', 'second'],
+            'empty_override' => [],
+            'nested' => [
+                'labels' => ['first' => 'Premier', 'second' => 'Default second'],
+                'steps' => ['étape'],
+            ],
+            'current_only' => ['locale-specific'],
+        ];
+
+        expect($this->lingua->translations()['lists'])->toBe($expected)
+            ->and($this->lingua->translationGroup('lists'))->toBe($expected)
+            ->and($this->lingua->translations()['sequence'])->toBe(['premier'])
+            ->and($this->lingua->translationGroup('sequence'))->toBe(['premier']);
+    });
+
     it('returns current translations when fallback locale files are missing', function (): void {
         config([
             'lingua.locales' => ['en', 'fr'],

@@ -19,12 +19,27 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 ### Fixed
 
+- **List-valued PHP translation fallback** - PHP fallback merging now replaces current-locale lists as a whole instead of combining values by numeric index, while retaining recursive fallback for keyed maps. Eager and lazy PHP translation loading behave consistently (#53).
 - **Reproducible Composer CI dependencies** - Committed `composer.lock` and updated stable CI jobs to install the pinned dependency set; the blocking security audit now targets production dependencies only (#50).
 - **Locale-switch spelling normalization** - The `POST /locale` endpoint now accepts hyphenated, underscored, and case-variant spellings for supported locales, matching `Lingua::setLocale()` behavior (#48).
 - **Accept-Language locale negotiation** - The opt-in resolver now excludes ranges with `q=0` and falls back through progressively broader language subtags (for example, `en-US` to `en`), preserving quality and header ordering (#46).
 - **Nested JSON translations and fallback** - JSON translation objects, including nested objects, are now returned as associative arrays, and fallback recursively fills missing nested keys from the default locale (#45).
 - **Default-locale fallback with inferred defaults** - When `lingua.default` is `null`, Lingua now keeps using the application locale configured at startup for translation fallback, even after `setLocale()` or middleware changes the active locale. `availableGroups()` includes groups from both the active and default locales (#44).
 - **Missing runtime dependency** - `inertiajs/inertia-laravel` is now declared as a runtime `require` dependency instead of `require-dev`, preventing a fatal `Class "Inertia\Inertia" not found` error for consumers who install Lingua without Inertia (#38).
+
+## [1.1.0] - 2026-01-21
+
+### Added
+
+- **Lazy loading for translations** - Added page-based translation-group loading, default groups, and in-memory and persistent caching.
+- **Translation API endpoints** - Added endpoints to fetch one or multiple translation groups and list available groups.
+- **Middleware parameters** - Added support for explicitly selecting groups, such as `lingua:dashboard,notifications`.
+- **PageTranslationResolver** - Added mapping from Inertia page names to translation groups, with custom resolver support.
+- **TranslationCache** - Added in-memory caching and configurable persistent caching with a TTL.
+
+### Changed
+
+- **README.md** - Rewritten with a concise Quick Start, API reference, and lazy-loading documentation.
 
 ## [0.3.0] - 2026-12-01
 

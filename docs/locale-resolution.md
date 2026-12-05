@@ -169,9 +169,11 @@ the default locale.
 
 ### PHP driver (default)
 
-`Lingua::translationGroup()` and `Lingua::translations()` merge the default
-locale's group over the current locale's group using `array_replace_recursive`,
-so current-locale values take precedence:
+`Lingua::translationGroup()` and `Lingua::translations()` recursively merge
+keyed maps, so current-locale values take precedence and missing keys come from
+the default locale. List-valued entries are replaced as a whole rather than
+merged by numeric index; an explicit current-locale empty list also replaces the
+fallback list:
 
 ```php
 // lang/en/auth.php
@@ -183,6 +185,15 @@ return ['login' => 'Connexion'];
 $lingua->setLocale('fr');
 $lingua->translationGroup('auth');
 // ['login' => 'Connexion', 'logout' => 'Logout']
+
+// lang/en/menu.php
+return ['items' => ['Home', 'Settings']];
+
+// lang/fr/menu.php
+return ['items' => ['Accueil']];
+
+$lingua->translationGroup('menu');
+// ['items' => ['Accueil']]
 ```
 
 ### JSON driver
