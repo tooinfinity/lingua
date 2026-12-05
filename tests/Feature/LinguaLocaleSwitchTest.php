@@ -22,6 +22,15 @@ it('accepts normalized regional locale spellings', function (): void {
     }
 });
 
+it('accepts script and multi-subtag locale spellings', function (): void {
+    config(['lingua.locales' => ['zh_Hant', 'zh_Hant_TW']]);
+
+    $this->post(route('lingua.locale.update'), ['locale' => 'ZH-hANT-tw'])
+        ->assertRedirect();
+
+    expect(session()->get('lingua.locale'))->toBe('zh_Hant_TW');
+});
+
 it('rejects invalid locale', function (): void {
     $this->post(route('lingua.locale.update'), ['locale' => 'invalid'])
         ->assertSessionHasErrors('locale');
