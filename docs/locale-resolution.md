@@ -40,22 +40,37 @@ APIs belong to their respective adapters (for example `@tooinfinity/lingua-react
 
 ### Resolver precedence example
 
+The optional request argument controls which request supplies request-based
+resolver candidates. When provided, Lingua uses that request. When omitted,
+Lingua resolves `Illuminate\Http\Request` from Laravel's container. In a
+normal HTTP request, this is the active incoming request, so its cookie (and the
+`Accept-Language` header when that resolver is enabled) can still be considered
+by `getLocale()`.
+
 ```php
 config(['lingua.locales' => ['en', 'fr']]);
 
-// Session wins over cookie.
+// In a controller, $request is the active incoming request with
+// lingua_locale=en. Session wins over cookie either way.
 session()->put('lingua.locale', 'fr');
-$request->cookies->set('lingua_locale', 'en');
-
 $lingua->getLocale($request); // 'fr'
+$lingua->getLocale();         // 'fr'
+
+// With no session locale, the cookie wins whether the request is passed or
+// resolved from Laravel's container.
+session()->forget('lingua.locale');
+$lingua->getLocale($request); // 'en'
+$lingua->getLocale();         // 'en'
 ```
 
-When no request is available (for example outside the HTTP layer), cookie
-candidates cannot be read and only session / config resolution applies:
+If there is no incoming HTTP request (for example, in a CLI command), there is
+no browser cookie or `Accept-Language` header to read. Session and custom
+resolvers may still provide a locale; otherwise Lingua uses the configured
+default locale:
 
 ```php
-// Cookie is ignored without a Request.
-session()->put('lingua.locale', 'en');
+// In a CLI context with no other resolver candidate:
+config(['lingua.default' => 'en']);
 $lingua->getLocale(); // 'en'
 ```
 

@@ -26,7 +26,7 @@ notes for Laravel Lingua.
 | Symptom | Likely cause | Fix |
 |---------|--------------|-----|
 | Locale does not persist across requests | Cookie persistence disabled | Set `resolvers.cookie.persist_on_set` to `true`. |
-| Cookie not read outside HTTP | No `Request` available | Provide a `Request` to `Lingua::getLocale($request)`, or rely on session/config. |
+| Cookie locale not selected | The request Lingua resolved has no incoming locale cookie; omitting the argument uses Laravel's container-bound request. | In HTTP, ensure the cookie is present on the active request or pass a `Request` explicitly. Outside HTTP, no browser cookie is available; use session/config or another resolver. Cookie reading is independent of `resolvers.cookie.persist_on_set` (which controls writing). |
 | `en-us` not matched | Normalization differences | Locales are normalized (`en-us` → `en_US`); ensure `locales` uses the same canonical form. |
 
 ### Translation loading

@@ -32,11 +32,23 @@ describe('Locale resolution', function (): void {
         expect($this->lingua->getLocale($request))->toBe('fr');
     });
 
-    it('ignores cookie when no request is provided', function (): void {
+    it('uses the session locale when no explicit request argument is passed', function (): void {
         config(['lingua.locales' => ['en', 'fr']]);
         session()->put('lingua.locale', 'en');
 
         expect($this->lingua->getLocale())->toBe('en');
+    });
+
+    it('uses the container request cookie when the request argument is omitted', function (): void {
+        config(['lingua.locales' => ['en', 'fr']]);
+        session()->forget('lingua.locale');
+
+        $request = Request::create('/');
+        $request->cookies->set('lingua_locale', 'fr');
+
+        $this->app->instance(Request::class, $request);
+
+        expect($this->lingua->getLocale())->toBe('fr');
     });
 
     it('falls back to default locale when no candidates are valid', function (): void {
