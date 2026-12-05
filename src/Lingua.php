@@ -12,6 +12,7 @@ use Illuminate\Foundation\Application;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Route;
 use JsonException;
 use stdClass;
 use TooInfinity\Lingua\Contracts\LocaleResolverInterface;
@@ -296,7 +297,7 @@ final readonly class Lingua
      * but remain available through the server-side translation APIs.
      *
      * @param  array<string>|null  $groups
-     * @return array{locale: string, locales: array<string>, translations: array<string, mixed>, direction: string, isRtl: bool}
+     * @return array{locale: string, locales: array<string>, translations: array<string, mixed>, direction: string, isRtl: bool, localeSwitchEndpoint?: string}
      *
      * @throws BindingResolutionException
      * @throws FileNotFoundException
@@ -332,13 +333,19 @@ final readonly class Lingua
             $translations = $this->translationsFor($groupsToLoad);
         }
 
-        return [
+        $payload = [
             'locale' => $locale,
             'locales' => $this->supportedLocales(),
             'translations' => $translations,
             'direction' => $this->getDirection($locale),
             'isRtl' => $this->isRtl($locale),
         ];
+
+        if (Route::has('lingua.locale.update')) {
+            $payload['localeSwitchEndpoint'] = route('lingua.locale.update', [], false);
+        }
+
+        return $payload;
     }
 
     /**
