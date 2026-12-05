@@ -7,23 +7,37 @@ namespace TooInfinity\Lingua\Tests\Feature;
 use Illuminate\Contracts\Http\Kernel as HttpKernelContract;
 use Illuminate\Routing\Router;
 use Illuminate\Support\Facades\Route;
-use Orchestra\Testbench\Attributes\WithConfig;
 use TooInfinity\Lingua\Http\Middleware\LinguaMiddleware;
 use TooInfinity\Lingua\Tests\Fixtures\CustomLocaleController;
 use TooInfinity\Lingua\Tests\TestCase;
 
 final class ProviderBootConfigurationTest extends TestCase
 {
-    #[WithConfig('lingua.routes.enabled', false, defer: false)]
+    /** @var array<string, array<string, mixed>> */
+    private const array BOOT_CONFIGURATIONS = [
+        'test_disabled_routes_are_absent_after_provider_boot' => [
+            'lingua.routes.enabled' => false,
+        ],
+        'test_route_configuration_is_applied_at_boot' => [
+            'lingua.routes.prefix' => 'admin/settings',
+            'lingua.controller' => CustomLocaleController::class,
+            'lingua.routes.middleware' => ['api', 'auth'],
+        ],
+        'test_middleware_is_not_added_to_groups_when_auto_registration_is_disabled' => [
+            'lingua.middleware.auto_register' => false,
+        ],
+        'test_middleware_is_added_to_the_configured_group_at_boot' => [
+            'lingua.middleware.auto_register' => true,
+            'lingua.middleware.group' => 'api',
+        ],
+    ];
+
     public function test_disabled_routes_are_absent_after_provider_boot(): void
     {
         expect(Route::has('lingua.locale.update'))->toBeFalse()
             ->and(Route::getRoutes()->getByName('lingua.locale.update'))->toBeNull();
     }
 
-    #[WithConfig('lingua.routes.prefix', 'admin/settings', defer: false)]
-    #[WithConfig('lingua.controller', CustomLocaleController::class, defer: false)]
-    #[WithConfig('lingua.routes.middleware', ['api', 'auth'], defer: false)]
     public function test_route_configuration_is_applied_at_boot(): void
     {
         $route = Route::getRoutes()->getByName('lingua.locale.update');
@@ -34,7 +48,6 @@ final class ProviderBootConfigurationTest extends TestCase
             ->and($route->middleware())->toBe(['api', 'auth']);
     }
 
-    #[WithConfig('lingua.middleware.auto_register', false, defer: false)]
     public function test_middleware_is_not_added_to_groups_when_auto_registration_is_disabled(): void
     {
         /** @var Router $router */
@@ -45,8 +58,6 @@ final class ProviderBootConfigurationTest extends TestCase
             ->and($router->getMiddleware()['lingua'])->toBe(LinguaMiddleware::class);
     }
 
-    #[WithConfig('lingua.middleware.auto_register', true, defer: false)]
-    #[WithConfig('lingua.middleware.group', 'api', defer: false)]
     public function test_middleware_is_added_to_the_configured_group_at_boot(): void
     {
         /** @var Router $router */
@@ -60,6 +71,7 @@ final class ProviderBootConfigurationTest extends TestCase
     protected function defineEnvironment($app): void
     {
         parent::defineEnvironment($app);
+        $app['config']->set(self::BOOT_CONFIGURATIONS[$this->name()] ?? []);
         $app->make(HttpKernelContract::class);
     }
 }
