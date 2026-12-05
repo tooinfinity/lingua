@@ -18,8 +18,9 @@ return [
     | Default Locale
     |--------------------------------------------------------------------------
     |
-    | The default locale to use when no locale can be resolved.
-    | Set to null to use config('app.locale').
+    | The default locale to use when no locale can be resolved. It must be
+    | included in the supported locales list above. Set to null to use
+    | config('app.locale'), which must also be supported.
     |
     */
     'default' => null,

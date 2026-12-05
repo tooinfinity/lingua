@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Illuminate\Http\Request;
 use TooInfinity\Lingua\Contracts\LocaleResolverInterface;
+use TooInfinity\Lingua\Exceptions\UnsupportedLocaleException;
 use TooInfinity\Lingua\Lingua;
 use TooInfinity\Lingua\Tests\Fixtures\ConfigBackedLocaleResolver;
 
@@ -49,15 +50,30 @@ describe('Locale resolution', function (): void {
     });
 
     it('falls back to app locale when default is null', function (): void {
-        config(['lingua.default' => null]);
-        config(['app.locale' => 'de']);
+        config([
+            'lingua.default' => null,
+            'lingua.locales' => ['en', 'fr', 'es', 'de'],
+            'app.locale' => 'de',
+        ]);
         $lingua = new Lingua($this->app);
 
         expect($lingua->getLocale())->toBe('de');
     });
 
+    it('throws when app locale fallback is unsupported', function (): void {
+        config([
+            'lingua.default' => null,
+            'lingua.locales' => ['en', 'fr'],
+            'app.locale' => 'de',
+        ]);
+        $lingua = new Lingua($this->app);
+
+        expect(fn (): string => $lingua->getLocale())
+            ->toThrow(UnsupportedLocaleException::class);
+    });
+
     it('normalizes locales from session and cookie', function (): void {
-        config(['lingua.locales' => ['en_US', 'fr']]);
+        config(['lingua.locales' => ['en', 'en_US', 'fr']]);
 
         session()->put('lingua.locale', 'EN-us');
 
@@ -68,7 +84,7 @@ describe('Locale resolution', function (): void {
     });
 
     it('returns canonical script and region casing from session values', function (): void {
-        config(['lingua.locales' => ['zh_Hant_TW']]);
+        config(['lingua.locales' => ['en', 'zh_Hant_TW']]);
         session()->put('lingua.locale', 'ZH-hANT-tw');
 
         expect($this->lingua->getLocale())->toBe('zh_Hant_TW');
@@ -263,7 +279,7 @@ describe('Locale resolution', function (): void {
         });
 
         it('normalizes hyphenated header locales before matching', function (): void {
-            config(['lingua.locales' => ['en_US']]);
+            config(['lingua.locales' => ['en', 'en_US']]);
 
             $request = Request::create('/');
             $request->headers->set('Accept-Language', 'en-US');
@@ -272,7 +288,7 @@ describe('Locale resolution', function (): void {
         });
 
         it('matches and returns canonical script and region subtags from headers', function (): void {
-            config(['lingua.locales' => ['zh_Hant', 'zh_Hant_TW']]);
+            config(['lingua.locales' => ['en', 'zh_Hant', 'zh_Hant_TW']]);
 
             $request = Request::create('/');
             $request->headers->set('Accept-Language', 'ZH-hANT-tw');
