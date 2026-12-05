@@ -2,9 +2,15 @@
 
 declare(strict_types=1);
 
+use Illuminate\Process\Exceptions\ProcessTimedOutException;
+use Illuminate\Process\PendingProcess;
+use Illuminate\Process\ProcessResult;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Process;
+use Symfony\Component\Process\Exception\ProcessStartFailedException;
+use Symfony\Component\Process\Exception\ProcessTimedOutException as SymfonyProcessTimedOutException;
+use Symfony\Component\Process\Process as SymfonyProcess;
 use TooInfinity\Lingua\Console\InstallCommand;
 
 beforeEach(function (): void {
@@ -106,7 +112,10 @@ describe('react adapter installation', function (): void {
             ->assertSuccessful()
             ->assertExitCode(0);
 
-        Process::assertRan('npm install @tooinfinity/lingua-react');
+        Process::assertRan(static fn (PendingProcess $process): bool => $process->command === 'npm install @tooinfinity/lingua-react'
+            && $process->path === base_path()
+            && $process->timeout === 600
+        );
     });
 
     it('detects npm as default package manager when no lock file exists', function (): void {
@@ -237,6 +246,36 @@ describe('react adapter installation', function (): void {
             ->assertExitCode(1);
 
         Process::assertRan('npm install @tooinfinity/lingua-react');
+    });
+
+    it('returns failure with a useful message when adapter installation times out', function (): void {
+        $process = new SymfonyProcess(['npm', 'install', '@tooinfinity/lingua-react']);
+        $process->setTimeout(600);
+
+        $timeout = new ProcessTimedOutException(
+            new SymfonyProcessTimedOutException($process, SymfonyProcessTimedOutException::TYPE_GENERAL),
+            new ProcessResult($process)
+        );
+
+        Process::fake(fn (PendingProcess $_): ProcessTimedOutException => $timeout);
+
+        $this->artisan('lingua:install --adapter=react')
+            ->expectsOutputToContain('timed out after 600 seconds')
+            ->assertFailed()
+            ->assertExitCode(1);
+    });
+
+    it('returns failure with a useful message when the package manager cannot start', function (): void {
+        $process = new SymfonyProcess(['npm', 'install', '@tooinfinity/lingua-react']);
+        $exception = new ProcessStartFailedException($process, 'npm executable was not found');
+
+        Process::fake(fn (PendingProcess $_): ProcessStartFailedException => $exception);
+
+        $this->artisan('lingua:install --adapter=react')
+            ->expectsOutputToContain('Failed to start the package manager process.')
+            ->expectsOutputToContain('npm executable was not found')
+            ->assertFailed()
+            ->assertExitCode(1);
     });
 });
 
