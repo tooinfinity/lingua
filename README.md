@@ -65,6 +65,8 @@ interface LinguaProps {
   translations: Record<string, TranslationValue>;
   direction: 'ltr' | 'rtl';
   isRtl: boolean;
+  /** Optional for compatibility with older Laravel Lingua payloads. */
+  localeSwitchEndpoint?: string;
 }
 ```
 
@@ -72,7 +74,7 @@ Consumers do not need to construct this object; the Laravel core package populat
 
 ### Laravel Lingua payload compatibility
 
-The supported integration contract is the `lingua` Inertia payload documented above. This adapter supports Laravel Lingua releases whose payload contains `locale`, `locales`, `translations`, `direction`, and `isRtl` with the documented value shapes. The packages are versioned independently; there is no one-to-one PHP and npm version pairing, so check the payload contract rather than comparing version numbers.
+The supported integration contract is the `lingua` Inertia payload documented above. This adapter supports Laravel Lingua releases whose payload contains `locale`, `locales`, `translations`, `direction`, and `isRtl` with the documented value shapes. Newer Laravel Lingua releases also provide `localeSwitchEndpoint`; older payloads remain supported and the hook falls back to `/locale`. The packages are versioned independently; there is no one-to-one PHP and npm version pairing, so check the payload contract rather than comparing version numbers.
 
 The canonical payload fixture is maintained by the [Laravel Lingua repository](https://github.com/tooinfinity/lingua/blob/main/tests/Fixtures/lingua-contract.json). Both repositories test against it, and the adapter CI verifies its local test fixture matches the PHP-owned source. A backward-compatible payload extension requires an intentional adapter/type update and fixture review; renaming or removing fields or changing their value types is a breaking integration change and must be coordinated across repositories with migration guidance. If a future contract needs runtime version negotiation, add an explicit payload version through a coordinated change rather than inferring it from package versions.
 
@@ -280,6 +282,8 @@ interface LinguaProps {
   translations: Record<string, TranslationValue>;
   direction: 'ltr' | 'rtl';
   isRtl: boolean;
+  /** Optional for compatibility with older Laravel Lingua payloads. */
+  localeSwitchEndpoint?: string;
 }
 ```
 
@@ -355,21 +359,17 @@ Changing the locale is a backend responsibility owned by Laravel Lingua. Laravel
 
 ### Default endpoint
 
-By default Laravel Lingua registers the locale-switch route with no prefix, so the endpoint is:
-
-```
-/locale
-```
+Laravel Lingua publishes the configured locale-switch route as `localeSwitchEndpoint` in the Inertia payload. Use that value so applications with a custom route prefix do not need to hard-code it:
 
 ```tsx
 import { router } from '@inertiajs/react';
 import { useTranslations } from '@tooinfinity/lingua-react';
 
 function LocaleSwitcher() {
-  const { locale, locales } = useTranslations();
+  const { locale, locales, localeSwitchEndpoint } = useTranslations();
 
   const switchLocale = (newLocale: string) => {
-    router.post('/locale', { locale: newLocale });
+    router.post(localeSwitchEndpoint, { locale: newLocale });
   };
 
   return (
@@ -390,14 +390,7 @@ function LocaleSwitcher() {
 
 ### Custom route prefix
 
-If you configured a custom route prefix in Laravel Lingua (for example `lingua`), the endpoint becomes `/<prefix>/locale`:
-
-```tsx
-// Custom prefix "lingua"
-router.post('/lingua/locale', { locale: newLocale });
-```
-
-Check your Laravel Lingua configuration for the registered prefix and use the corresponding endpoint. The React adapter does not hard-code or discover the prefix.
+The endpoint is generated from Laravel Lingua's registered named route (`lingua.locale.update`), so it follows the configured route prefix. If the backend payload comes from an older Laravel Lingua release that does not include `localeSwitchEndpoint`, the adapter falls back to `/locale`.
 
 ### Locale and RTL metadata
 
@@ -461,7 +454,7 @@ Do not call the locale-switch endpoint from within `useTranslations()` or during
 
 **Cause:** The endpoint used in `router.post()` does not match the route Laravel Lingua registered.
 
-**Fix:** Use `/locale` by default, or `/<prefix>/locale` if you configured a custom route prefix in Laravel Lingua. Confirm the prefix in your backend configuration.
+**Fix:** Read `localeSwitchEndpoint` from `useTranslations()` and pass it to `router.post()`. With older backend payloads, the hook falls back to `/locale`; upgrade Laravel Lingua to have the backend publish its configured route.
 
 ### Adapter vs Laravel core responsibilities
 
@@ -472,7 +465,7 @@ Do not call the locale-switch endpoint from within `useTranslations()` or during
 | Registering the locale-switch route and prefix | Laravel Lingua (backend) |
 | Validating and storing the active locale | Laravel Lingua (backend) |
 | Sharing the `lingua` payload via Inertia props | Laravel Lingua (backend) |
-| Reading `props.lingua` and exposing `__`, `locale`, `locales`, `direction`, `isRtl`, `translations` | `@tooinfinity/lingua-react` |
+| Reading `props.lingua` and exposing `__`, `locale`, `locales`, `direction`, `isRtl`, `localeSwitchEndpoint`, `translations` | `@tooinfinity/lingua-react` |
 | Key lookup, placeholder interpolation, missing-key fallback | `@tooinfinity/lingua-react` |
 | Triggering the locale switch from UI (e.g. `router.post`) | Your application |
 
@@ -487,7 +480,7 @@ The adapter does not fetch translations, validate locales, or define routes. For
 #### `useTranslations()`
 
 ```tsx
-const { __, locale, locales, direction, isRtl, translations } = useTranslations();
+const { __, locale, locales, direction, isRtl, localeSwitchEndpoint, translations } = useTranslations();
 ```
 
 Reads the `lingua` payload from Inertia page props and returns:
@@ -499,6 +492,7 @@ Reads the `lingua` payload from Inertia page props and returns:
 | `locales` | `string[]` | Available locales | `['en']` |
 | `direction` | `'ltr' \| 'rtl'` | Text direction | `'ltr'` |
 | `isRtl` | `boolean` | Whether current locale is RTL | `false` |
+| `localeSwitchEndpoint` | `string` | Locale-switch POST URL; falls back for older payloads | `'/locale'` |
 | `translations` | `Record<string, TranslationValue>` | Raw translations object | `{}` |
 
 ### Types

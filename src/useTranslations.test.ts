@@ -208,6 +208,7 @@ describe('useTranslations', () => {
     expect(result.current.locales).toEqual(['en', 'fr', 'ar']);
     expect(result.current.direction).toBe('rtl');
     expect(result.current.isRtl).toBe(true);
+    expect(result.current.localeSwitchEndpoint).toBe('/locale');
     expect(result.current.translations).toEqual(linguaContractFixture.translations);
     expect(result.current.__('messages.welcome')).toBe('مرحباً');
     expect(result.current.__('messages.greeting', { name: 'ليلى' })).toBe('مرحباً ليلى');
@@ -228,6 +229,18 @@ describe('useTranslations', () => {
     it('looks up a nested translation with dot notation', () => {
       const { result } = renderHookWith(linguaPageProps(makeLingua()));
       expect(result.current.__('nested.deep')).toBe('deep value');
+    });
+
+    it('exposes the locale-switch endpoint from the payload', () => {
+      const { result } = renderHookWith(
+        linguaPageProps(makeLingua({ localeSwitchEndpoint: '/admin/locale' }))
+      );
+      expect(result.current.localeSwitchEndpoint).toBe('/admin/locale');
+    });
+
+    it('falls back to the default locale-switch endpoint for older payloads', () => {
+      const { result } = renderHookWith(linguaPageProps(makeLingua()));
+      expect(result.current.localeSwitchEndpoint).toBe('/locale');
     });
 
     it('exposes locale information from the payload', () => {
@@ -387,6 +400,7 @@ describe('useTranslations', () => {
       expect(result.current.locales).toEqual(['en']);
       expect(result.current.direction).toBe('ltr');
       expect(result.current.isRtl).toBe(false);
+      expect(result.current.localeSwitchEndpoint).toBe('/locale');
       expect(result.current.translations).toEqual({});
     });
 

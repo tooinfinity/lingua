@@ -22,6 +22,8 @@ export interface LinguaProps {
   translations: Record<string, TranslationValue>;
   direction: 'ltr' | 'rtl';
   isRtl: boolean;
+  /** URL for POSTing a locale change; optional for compatibility with older core payloads. */
+  localeSwitchEndpoint?: string;
 }
 
 /**

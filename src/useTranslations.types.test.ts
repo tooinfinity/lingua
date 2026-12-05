@@ -17,6 +17,9 @@ describe('TranslationValue (recursive translation-message type)', () => {
     expectTypeOf<LinguaProps['locales']>().toEqualTypeOf<string[]>();
     expectTypeOf<LinguaProps['direction']>().toEqualTypeOf<'ltr' | 'rtl'>();
     expectTypeOf<LinguaProps['isRtl']>().toEqualTypeOf<boolean>();
+    expectTypeOf<LinguaProps['localeSwitchEndpoint']>().toEqualTypeOf<
+      string | undefined
+    >();
     expectTypeOf<LinguaProps['translations']>().toEqualTypeOf<
       Record<string, TranslationValue>
     >();

@@ -104,6 +104,8 @@ export interface UseTranslationsReturn {
   direction: 'ltr' | 'rtl';
   /** Whether current locale is RTL */
   isRtl: boolean;
+  /** Locale-switch URL from the server, or /locale for older payloads. */
+  localeSwitchEndpoint: string;
   /** Raw translations object */
   translations: Record<string, TranslationValue>;
 }
@@ -177,6 +179,7 @@ export function useTranslations(): UseTranslationsReturn {
     locales: lingua?.locales ?? ['en'],
     direction: lingua?.direction ?? 'ltr',
     isRtl: lingua?.isRtl ?? false,
+    localeSwitchEndpoint: lingua?.localeSwitchEndpoint ?? '/locale',
     translations,
   };
 }
