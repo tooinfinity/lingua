@@ -89,6 +89,35 @@ it('shares translations via inertia', function (): void {
     expect($linguaData)->toBe(app(Lingua::class)->payload());
 });
 
+it('matches the canonical Inertia payload contract fixture', function (): void {
+    $fixture = json_decode(
+        File::get(__DIR__.'/../Fixtures/lingua-contract.json'),
+        true,
+        flags: JSON_THROW_ON_ERROR,
+    );
+
+    config()->set('lingua.locales', $fixture['locales']);
+    config()->set('lingua.translation_driver', 'json');
+    config()->set('lingua.rtl_locales', ['ar']);
+
+    File::ensureDirectoryExists(lang_path());
+    File::put(
+        lang_path('ar.json'),
+        json_encode($fixture['translations'], JSON_THROW_ON_ERROR),
+    );
+    session()->put('lingua.locale', $fixture['locale']);
+
+    try {
+        $response = $this->get('/test-lingua');
+
+        $response->assertOk();
+
+        expect($response->json('lingua'))->toBe($fixture);
+    } finally {
+        File::deleteDirectory(lang_path());
+    }
+});
+
 it('shares all php groups by default', function (): void {
     File::ensureDirectoryExists(lang_path('en'));
     File::put(lang_path('en/common.php'), '<?php return ["welcome" => "Welcome"];');
