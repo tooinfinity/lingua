@@ -116,10 +116,10 @@ final class InstallCommand extends Command
                     ->run($command),
                 message: 'Installing npm package...'
             );
-        } catch (ProcessTimedOutException $exception) {
+        } catch (ProcessTimedOutException) {
             error(sprintf(
                 'Failed to install @tooinfinity/lingua-react: the package manager timed out after %s seconds.',
-                $exception->exceededTimeout()
+                self::INSTALL_TIMEOUT_SECONDS
             ));
 
             return false;
