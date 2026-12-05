@@ -20,10 +20,25 @@ beforeEach(function (): void {
     File::put(lang_path('ar/auth.php'), '<?php return ["login" => "دخول"];');
 
     Route::middleware(['web', LinguaMiddleware::class])->get('/inertia-lingua', fn () => Inertia::render('Test/Lingua', ['message' => 'Page prop']));
+    Route::middleware(['web', LinguaMiddleware::class])->get('/inertia-lingua-active-locale', function () {
+        app()->setLocale('ar');
+
+        return Inertia::render('Test/Lingua', ['activeLocale' => app()->getLocale()]);
+    });
 });
 
 afterEach(function (): void {
     File::deleteDirectory(lang_path());
+});
+
+it('uses Laravel active locale for lazy Inertia payload after downstream locale changes', function (): void {
+    $this->get('/inertia-lingua-active-locale', ['X-Inertia' => 'true'])
+        ->assertOk()
+        ->assertJsonPath('props.activeLocale', 'ar')
+        ->assertJsonPath('props.lingua.locale', 'ar')
+        ->assertJsonPath('props.lingua.translations.auth.login', 'دخول')
+        ->assertJsonPath('props.lingua.direction', 'rtl')
+        ->assertJsonPath('props.lingua.isRtl', true);
 });
 
 it('serializes Lingua shared props in full and partial Inertia responses after locale switching', function (): void {

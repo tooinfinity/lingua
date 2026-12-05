@@ -41,6 +41,7 @@ final readonly class LinguaMiddleware
 
         Inertia::share('lingua', fn (): array => $this->lingua->payload(
             $middlewareGroups === [] ? null : $middlewareGroups,
+            app()->getLocale(),
         ));
 
         return $next($request);

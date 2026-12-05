@@ -24,7 +24,11 @@ adapter.
 
 ## Page-prop payload
 
-The middleware shares the payload lazily via `Inertia::share('lingua', ...)`:
+The middleware shares the payload lazily via `Inertia::share('lingua', ...)`. It
+uses Laravel's active locale when Inertia evaluates the shared props, so locale
+changes made later in the request are reflected consistently in metadata and
+translations. Direct calls to `payload()` resolve Lingua's configured locale
+unless an explicit locale is supplied:
 
 ```json
 {

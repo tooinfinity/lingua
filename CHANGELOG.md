@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 ### Fixed
 
+- **Inertia locale consistency** - Shared payload metadata and translations now use Laravel's active locale when Inertia evaluates the lazy props, including locale changes later in the request (#58).
 - **Unsupported default locale validation** - The effective default locale is now validated against `lingua.locales`; an unsupported `lingua.default` or captured `app.locale` throws `UnsupportedLocaleException` instead of silently returning a locale absent from `supportedLocales()` (#57).
 - **BCP-47 script casing during locale normalization** - Locale normalization now preserves canonical script casing and region casing across multi-subtag locales (for example, `zh-Hant-TW` → `zh_Hant_TW`), keeping locale matching, frontend values, and translation file paths consistent (#56).
 - **Laravel/Inertia CI compatibility matrix** - Added explicit test jobs for Laravel 12 + Inertia 2 + Testbench 10 and Laravel 13 + Inertia 3 + Testbench 11 across Ubuntu and Windows with lowest/stable dependency preferences; job names now identify the tested combination (#54).
