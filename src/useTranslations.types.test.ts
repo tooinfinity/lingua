@@ -1,7 +1,27 @@
 import { describe, expectTypeOf, it } from 'vitest';
 import type { LinguaProps, TranslationValue } from './types';
+import linguaContractFixture from '../tests/fixtures/lingua-contract.json';
+
+const isDirection = (value: string): value is LinguaProps['direction'] =>
+  value === 'ltr' || value === 'rtl';
 
 describe('TranslationValue (recursive translation-message type)', () => {
+  it('keeps the canonical PHP payload fixture aligned with LinguaProps', () => {
+    const { direction } = linguaContractFixture;
+    if (!isDirection(direction)) throw new Error(`Invalid fixture direction: ${direction}`);
+    const contractPayload: LinguaProps = { ...linguaContractFixture, direction };
+
+    expectTypeOf<keyof typeof linguaContractFixture>().toEqualTypeOf<keyof LinguaProps>();
+    expectTypeOf(contractPayload).toEqualTypeOf<LinguaProps>();
+    expectTypeOf<LinguaProps['locale']>().toEqualTypeOf<string>();
+    expectTypeOf<LinguaProps['locales']>().toEqualTypeOf<string[]>();
+    expectTypeOf<LinguaProps['direction']>().toEqualTypeOf<'ltr' | 'rtl'>();
+    expectTypeOf<LinguaProps['isRtl']>().toEqualTypeOf<boolean>();
+    expectTypeOf<LinguaProps['translations']>().toEqualTypeOf<
+      Record<string, TranslationValue>
+    >();
+  });
+
   it('models nested translation objects', () => {
     const translations: LinguaProps['translations'] = {
       messages: { welcome: 'Welcome', greeting: 'Hello :name' },

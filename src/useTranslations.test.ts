@@ -4,6 +4,7 @@ import { StrictMode, createElement } from 'react';
 import type { LinguaProps, TranslationValue, UseTranslationsReturn } from './types';
 import { applyReplacements, useTranslations } from './useTranslations';
 import { usePage } from '@inertiajs/react';
+import linguaContractFixture from '../tests/fixtures/lingua-contract.json';
 
 /**
  * Mutable stand-in for the Inertia page object returned by the mocked
@@ -53,6 +54,13 @@ const makeLingua = (overrides: Partial<LinguaProps> = {}): LinguaProps => ({
 
 const linguaPageProps = (lingua?: LinguaProps): Record<string, unknown> =>
   lingua === undefined ? {} : { lingua };
+
+const isTranslationTree = (value: unknown): boolean =>
+  typeof value === 'string' ||
+  (typeof value === 'object' &&
+    value !== null &&
+    !Array.isArray(value) &&
+    Object.values(value).every(isTranslationTree));
 
 describe('applyReplacements (literal-safe placeholder interpolation)', () => {
   it('replaces Laravel lowercase, ucfirst, and uppercase placeholder forms', () => {
@@ -193,6 +201,20 @@ describe('applyReplacements (literal-safe placeholder interpolation)', () => {
 });
 
 describe('useTranslations', () => {
+  it('consumes the canonical PHP Inertia payload contract', () => {
+    const { result } = renderHookWith({ lingua: linguaContractFixture });
+
+    expect(result.current.locale).toBe('ar');
+    expect(result.current.locales).toEqual(['en', 'fr', 'ar']);
+    expect(result.current.direction).toBe('rtl');
+    expect(result.current.isRtl).toBe(true);
+    expect(result.current.translations).toEqual(linguaContractFixture.translations);
+    expect(result.current.__('messages.welcome')).toBe('مرحباً');
+    expect(result.current.__('messages.greeting', { name: 'ليلى' })).toBe('مرحباً ليلى');
+    expect(result.current.__('nested.group.deep')).toBe('قيمة عميقة');
+    expect(result.current.__('auth.login')).toBe('تسجيل الدخول');
+  });
+
   beforeEach(() => {
     currentPage.props = {};
   });
