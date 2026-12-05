@@ -91,7 +91,7 @@ final readonly class Lingua
      *
      * Handles common variations:
      * - Converts hyphens to underscores (en-US → en_US)
-     * - Normalizes case: lowercase language, uppercase region (EN-us → en_US)
+     * - Normalizes BCP-47 subtag casing (zh-Hant-TW → zh_Hant_TW)
      * - Trims whitespace
      */
     public function normalizeLocale(string $locale): string
@@ -101,17 +101,49 @@ final readonly class Lingua
         // Replace hyphens with underscores for consistency
         $locale = str_replace('-', '_', $locale);
 
-        // Handle locale with region code (e.g., en_US, pt_BR)
-        if (str_contains($locale, '_')) {
-            $parts = explode('_', $locale, 2);
-            $language = mb_strtolower($parts[0]);
-            $region = mb_strtoupper($parts[1]);
+        $parts = explode('_', $locale);
+        $parts[0] = mb_strtolower($parts[0]);
 
-            return $language.'_'.$region;
+        // Identify conventional BCP-47 script and region positions. Extlang
+        // subtags (when present) come before script and region subtags.
+        $index = 1;
+        if (preg_match('/^[a-z]{2,3}$/i', $parts[0])) {
+            $extlangCount = 0;
+
+            while (isset($parts[$index]) && preg_match('/^[a-z]{3}$/i', $parts[$index]) && $extlangCount < 3) {
+                $index++;
+                $extlangCount++;
+            }
         }
 
-        // Simple locale without region - lowercase
-        return mb_strtolower($locale);
+        $scriptIndex = null;
+        if (isset($parts[$index]) && preg_match('/^[a-z]{4}$/i', $parts[$index])) {
+            $scriptIndex = $index++;
+        }
+
+        $regionIndex = null;
+        if (isset($parts[$index]) && preg_match('/^(?:[a-z]{2}|[0-9]{3})$/i', $parts[$index])) {
+            $regionIndex = $index;
+        }
+
+        foreach ($parts as $index => $subtag) {
+            if ($index === 0) {
+                continue;
+            }
+
+            if ($index === $scriptIndex) {
+                // BCP-47 script subtags use title case (e.g. Hant, Latn).
+                $parts[$index] = mb_strtoupper(mb_substr($subtag, 0, 1)).mb_strtolower(mb_substr($subtag, 1));
+            } elseif ($index === $regionIndex) {
+                // Region subtags use uppercase; numeric regions are unchanged.
+                $parts[$index] = mb_strtoupper($subtag);
+            } else {
+                // Extlang, variant, extension, and private-use subtags use lowercase.
+                $parts[$index] = mb_strtolower($subtag);
+            }
+        }
+
+        return implode('_', $parts);
     }
 
     /**
@@ -130,8 +162,10 @@ final readonly class Lingua
             $supportedLocales
         );
 
-        if (! in_array($locale, $normalizedSupported, true)) {
-            throw new UnsupportedLocaleException($locale, $supportedLocales);
+        $normalizedLocale = $this->normalizeLocale($locale);
+
+        if (! in_array($normalizedLocale, $normalizedSupported, true)) {
+            throw new UnsupportedLocaleException($normalizedLocale, $supportedLocales);
         }
     }
 

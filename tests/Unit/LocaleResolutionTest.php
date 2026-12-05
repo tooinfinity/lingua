@@ -67,6 +67,13 @@ describe('Locale resolution', function (): void {
         expect($this->lingua->getLocale($request))->toBe('en_US');
     });
 
+    it('returns canonical script and region casing from session values', function (): void {
+        config(['lingua.locales' => ['zh_Hant_TW']]);
+        session()->put('lingua.locale', 'ZH-hANT-tw');
+
+        expect($this->lingua->getLocale())->toBe('zh_Hant_TW');
+    });
+
     it('uses cookie when session locale is unsupported', function (): void {
         config(['lingua.locales' => ['en', 'fr']]);
         session()->put('lingua.locale', 'de');
@@ -262,6 +269,15 @@ describe('Locale resolution', function (): void {
             $request->headers->set('Accept-Language', 'en-US');
 
             expect($this->lingua->getLocale($request))->toBe('en_US');
+        });
+
+        it('matches and returns canonical script and region subtags from headers', function (): void {
+            config(['lingua.locales' => ['zh_Hant', 'zh_Hant_TW']]);
+
+            $request = Request::create('/');
+            $request->headers->set('Accept-Language', 'ZH-hANT-tw');
+
+            expect($this->lingua->getLocale($request))->toBe('zh_Hant_TW');
         });
 
         it('falls back to default when no header candidate is supported', function (): void {

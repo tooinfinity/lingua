@@ -141,6 +141,15 @@ describe('setLocale', function (): void {
         expect(session()->get('lingua.locale'))->toBe('en_US');
     });
 
+    it('preserves canonical script and region casing when setting locale', function (): void {
+        config(['lingua.locales' => ['zh_Hant_TW']]);
+
+        $this->lingua->setLocale('ZH-hANT-tw');
+
+        expect(session()->get('lingua.locale'))->toBe('zh_Hant_TW')
+            ->and(app()->getLocale())->toBe('zh_Hant_TW');
+    });
+
     it('trims whitespace from locale', function (): void {
         config(['lingua.locales' => ['fr']]);
 
@@ -162,6 +171,15 @@ describe('normalizeLocale', function (): void {
     it('normalizes case for locale with region', function (): void {
         expect($this->lingua->normalizeLocale('EN-us'))->toBe('en_US');
         expect($this->lingua->normalizeLocale('pt-br'))->toBe('pt_BR');
+    });
+
+    it('uses BCP-47 casing for script and region subtags', function (): void {
+        expect($this->lingua->normalizeLocale('zh-Hant'))->toBe('zh_Hant')
+            ->and($this->lingua->normalizeLocale('SR-lATN'))->toBe('sr_Latn')
+            ->and($this->lingua->normalizeLocale('ZH-hANT-tw'))->toBe('zh_Hant_TW')
+            ->and($this->lingua->normalizeLocale('zh-cmn-HANT-tw'))->toBe('zh_cmn_Hant_TW')
+            ->and($this->lingua->normalizeLocale('en-US-POSIX'))->toBe('en_US_posix')
+            ->and($this->lingua->normalizeLocale('zh_Hant_TW'))->toBe('zh_Hant_TW');
     });
 
     it('trims whitespace', function (): void {
@@ -230,6 +248,13 @@ describe('isLocaleSupported', function (): void {
         expect($this->lingua->isLocaleSupported('en-US'))->toBeTrue();
         expect($this->lingua->isLocaleSupported('EN-us'))->toBeTrue();
     });
+
+    it('matches script locale variations against configured locales', function (): void {
+        config(['lingua.locales' => ['zh-Hant', 'sr_Latn_TW']]);
+
+        expect($this->lingua->isLocaleSupported('ZH-hANT'))->toBeTrue()
+            ->and($this->lingua->isLocaleSupported('sr-latn-tw'))->toBeTrue();
+    });
 });
 
 describe('supportedLocales', function (): void {
@@ -255,6 +280,12 @@ describe('supportedLocales', function (): void {
         config(['lingua.locales' => ['en-US', 'pt-BR']]);
 
         expect($this->lingua->supportedLocales())->toBe(['en_US', 'pt_BR']);
+    });
+
+    it('returns script and region subtags in canonical casing', function (): void {
+        config(['lingua.locales' => ['ZH-hANT', 'sr-latn-tw']]);
+
+        expect($this->lingua->supportedLocales())->toBe(['zh_Hant', 'sr_Latn_TW']);
     });
 });
 
@@ -327,6 +358,20 @@ describe('translations', function (): void {
         expect($translations['messages']['welcome'])->toBe('Bienvenue!');
 
         // Cleanup
+        File::deleteDirectory(lang_path());
+    });
+
+    it('loads PHP translation files from canonical script and region paths', function (): void {
+        config(['lingua.locales' => ['zh-Hant-TW']]);
+        $localePath = lang_path('zh_Hant_TW');
+        File::ensureDirectoryExists($localePath);
+        File::put($localePath.'/messages.php', '<?php return ["welcome" => "歡迎!"];');
+
+        $this->lingua->setLocale('zh-hant-tw');
+        $translations = $this->lingua->translations();
+
+        expect($translations['messages']['welcome'])->toBe('歡迎!');
+
         File::deleteDirectory(lang_path());
     });
 

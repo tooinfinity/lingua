@@ -24,14 +24,19 @@ Configure the driver in `config/lingua.php`:
 
 ### PHP translations (default)
 
-PHP translations are organized in groups (files) under `lang/{locale}/`:
+PHP translations are organized in groups (files) under `lang/{locale}/`. The
+locale path must use the canonical spelling returned by
+`Lingua::supportedLocales()` (for example, `zh_Hant_TW`):
 
 ```
 lang/
 ├── en/
 │   ├── messages.php
 │   └── validation.php
-└── fr/
+├── fr/
+│   ├── messages.php
+│   └── validation.php
+└── zh_Hant_TW/
     ├── messages.php
     └── validation.php
 ```

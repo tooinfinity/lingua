@@ -124,19 +124,25 @@ Locales are normalized to a consistent internal representation:
 
 - Whitespace is trimmed.
 - Hyphens are converted to underscores (`en-US` → `en_US`).
-- The language is lowercased and the region is uppercased (`EN-us` → `en_US`).
-- A locale without a region is lowercased (`FR` → `fr`).
+- The language is lowercased, script subtags are title-cased, and region subtags
+  are uppercased (`EN-hant-us` → `en_Hant_US`).
+- Extlang, variant, extension, and private-use subtags are lowercased.
+- A locale without additional subtags is lowercased (`FR` → `fr`).
 
 ```php
-$lingua->normalizeLocale('en-US'); // 'en_US'
-$lingua->normalizeLocale('EN-us'); // 'en_US'
-$lingua->normalizeLocale(' fr ');  // 'fr'
+$lingua->normalizeLocale('en-US');       // 'en_US'
+$lingua->normalizeLocale('zh-Hant');     // 'zh_Hant'
+$lingua->normalizeLocale('sr-Latn');     // 'sr_Latn'
+$lingua->normalizeLocale('zh-Hant-TW');  // 'zh_Hant_TW'
+$lingua->normalizeLocale(' fr ');        // 'fr'
 ```
 
-Supported locales are normalized the same way, so `en_US` in `config('lingua.locales')`
-matches a session value of `en-us`. `Lingua::supportedLocales()` returns these
-canonical normalized values (for example, `fr_FR`), regardless of the spelling
-used in configuration.
+Supported locales are normalized the same way, so `zh_Hant_TW` in
+`config('lingua.locales')` matches a session value of `zh-hant-tw`.
+`Lingua::supportedLocales()` returns canonical normalized values, regardless of
+the spelling used in configuration. Use those same canonical values in Laravel
+translation directory and JSON file names, such as `lang/zh_Hant_TW/` and
+`lang/zh_Hant_TW.json`; paths are case-sensitive on many production filesystems.
 
 ## Default and fallback locale
 
