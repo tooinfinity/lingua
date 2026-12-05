@@ -19,12 +19,6 @@ describe('route enabled configuration', function (): void {
         expect($route)->not->toBeNull();
     });
 
-    it('verifies routes can be disabled via config', function (): void {
-        $this->app['config']->set('lingua.routes.enabled', false);
-
-        expect(config('lingua.routes.enabled'))->toBeFalse();
-    });
-
     it('route is accessible when enabled', function (): void {
         $this->post(route('lingua.locale.update'), ['locale' => 'fr'])
             ->assertRedirect();
@@ -87,11 +81,6 @@ describe('route prefix configuration', function (): void {
         expect(session()->get('lingua.locale'))->toBe('fr');
     });
 
-    it('prefix can be configured at runtime', function (): void {
-        $this->app['config']->set('lingua.routes.prefix', 'api');
-
-        expect(config('lingua.routes.prefix'))->toBe('api');
-    });
 });
 
 describe('route middleware configuration', function (): void {
@@ -104,12 +93,6 @@ describe('route middleware configuration', function (): void {
 
     it('verifies middleware config default is web array', function (): void {
         expect(config('lingua.routes.middleware'))->toBe(['web']);
-    });
-
-    it('middleware can be configured at runtime', function (): void {
-        $this->app['config']->set('lingua.routes.middleware', ['api', 'auth']);
-
-        expect(config('lingua.routes.middleware'))->toBe(['api', 'auth']);
     });
 
     it('route with custom middleware works correctly', function (): void {
@@ -160,11 +143,6 @@ describe('custom controller configuration', function (): void {
         expect(config('lingua.controller'))->toBeNull();
     });
 
-    it('controller config can be set to custom class', function (): void {
-        $this->app['config']->set('lingua.controller', 'App\\Http\\Controllers\\CustomLocaleController');
-
-        expect(config('lingua.controller'))->toBe('App\\Http\\Controllers\\CustomLocaleController');
-    });
 });
 
 describe('route configuration integration', function (): void {
@@ -228,16 +206,6 @@ describe('route configuration edge cases', function (): void {
             ->and(config('lingua.routes.prefix'))->toBe('')
             ->and(config('lingua.routes.middleware'))->toBe(['web'])
             ->and(config('lingua.controller'))->toBeNull();
-    });
-
-    it('config can be modified at runtime', function (): void {
-        $this->app['config']->set('lingua.routes.prefix', 'custom');
-        $this->app['config']->set('lingua.routes.middleware', ['api', 'auth']);
-        $this->app['config']->set('lingua.controller', 'CustomController');
-
-        expect(config('lingua.routes.prefix'))->toBe('custom')
-            ->and(config('lingua.routes.middleware'))->toBe(['api', 'auth'])
-            ->and(config('lingua.controller'))->toBe('CustomController');
     });
 
     it('multiple locales can be set sequentially', function (): void {

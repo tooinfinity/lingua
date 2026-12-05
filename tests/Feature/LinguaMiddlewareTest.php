@@ -278,14 +278,6 @@ describe('middleware auto-registration', function (): void {
         expect(config('lingua.middleware.group'))->toBe('web');
     });
 
-    it('middleware config can be modified at runtime', function (): void {
-        $this->app['config']->set('lingua.middleware.auto_register', false);
-        $this->app['config']->set('lingua.middleware.group', 'api');
-
-        expect(config('lingua.middleware.auto_register'))->toBeFalse()
-            ->and(config('lingua.middleware.group'))->toBe('api');
-    });
-
     it('middleware works when applied via alias', function (): void {
         Route::middleware(['web', 'lingua'])->get('/test-lingua-alias', function () {
             $shared = Inertia::getShared();
