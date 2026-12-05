@@ -30,8 +30,13 @@ APIs belong to their respective adapters (for example `@tooinfinity/lingua-react
    that normalizes to a supported locale wins.
 2. **Default locale** — `config('lingua.default')`, falling back to the
    application locale captured at service-provider registration (`'en'` by
-   default) when `null`.
-3. **Normalization** — the resolved locale is normalized before being returned.
+   default) when `null`. The effective default is normalized and validated
+   against `lingua.locales` on every lookup, even when a resolver finds a
+   locale. An unsupported default throws
+   `TooInfinity\Lingua\Exceptions\UnsupportedLocaleException` rather than
+   returning a locale absent from `supportedLocales()`.
+3. **Normalization** — resolver candidates and the validated default are
+   normalized before being returned.
 
 ### Resolver precedence example
 
@@ -152,6 +157,12 @@ When no resolver produces a supported locale, Lingua falls back to:
 2. The application locale captured during service-provider registration — when
    `default` is `null`.
 3. `'en'` — when `app.locale` is unset at registration.
+
+The effective default must be present in `config('lingua.locales')`, compared
+using Lingua's normal locale normalization. If it is unsupported,
+`getLocale()` throws `UnsupportedLocaleException`. This is checked even when a
+resolver returns a supported locale, so a bad default configuration fails
+deterministically rather than remaining hidden until a request has no match.
 
 The captured application locale remains the fallback even after
 `Lingua::setLocale()` or the middleware changes Laravel's active locale.

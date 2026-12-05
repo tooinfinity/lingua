@@ -86,7 +86,7 @@ return [
 | Key | Default | Description |
 |-----|---------|-------------|
 | `locales` | `['en']` | Supported locale codes. Used to validate resolved and requested locales. |
-| `default` | `null` | Default locale when none can be resolved. `null` falls back to `config('app.locale')`. |
+| `default` | `null` | Default locale when none can be resolved. Must be included in `locales`; `null` uses the `app.locale` value captured at service-provider registration, which must also be supported. |
 | `resolvers.session.key` | `'lingua.locale'` | Session key used to persist the chosen locale. |
 | `resolvers.cookie.key` | `'lingua_locale'` | Cookie name used to persist the chosen locale. |
 | `resolvers.cookie.persist_on_set` | `false` | Set a cookie whenever `Lingua::setLocale()` is called. |

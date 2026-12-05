@@ -41,24 +41,54 @@ describe('getLocale', function (): void {
         expect($this->lingua->getLocale())->toBe('es');
     });
 
+    it('throws when configured default locale is unsupported', function (): void {
+        config(['lingua.default' => 'de']);
+
+        expect(fn () => $this->lingua->getLocale())
+            ->toThrow(UnsupportedLocaleException::class);
+    });
+
+    it('throws when app locale fallback is unsupported even if a resolver matches', function (): void {
+        config([
+            'lingua.default' => null,
+            'lingua.locales' => ['en', 'fr'],
+            'app.locale' => 'de',
+        ]);
+        session()->put('lingua.locale', 'fr');
+
+        $lingua = new Lingua($this->app);
+
+        expect(fn (): string => $lingua->getLocale())
+            ->toThrow(UnsupportedLocaleException::class);
+    });
+
     it('falls back to app locale when lingua default is null', function (): void {
-        config(['lingua.default' => null]);
-        config(['app.locale' => 'pt']);
+        config([
+            'lingua.default' => null,
+            'lingua.locales' => ['en', 'fr', 'es', 'pt'],
+            'app.locale' => 'pt',
+        ]);
         $lingua = new Lingua($this->app);
 
         expect($lingua->getLocale())->toBe('pt');
     });
 
     it('returns normalized default locale when default is hyphenated', function (): void {
-        config(['lingua.default' => 'en-US']);
-        config(['app.locale' => 'en']);
+        config([
+            'lingua.default' => 'en-US',
+            'lingua.locales' => ['en-US', 'fr', 'es'],
+            'app.locale' => 'en',
+        ]);
 
         expect($this->lingua->getLocale())->toBe('en_US');
     });
 
     it('returns normalized app locale when default is null and app locale is hyphenated', function (): void {
-        config(['lingua.default' => null]);
-        config(['app.locale' => 'pt-BR']);
+        config([
+            'lingua.default' => null,
+            'lingua.locales' => ['en', 'fr', 'es', 'pt-BR'],
+            'app.locale' => 'pt-BR',
+        ]);
         $lingua = new Lingua($this->app);
 
         expect($lingua->getLocale())->toBe('pt_BR');
@@ -362,7 +392,7 @@ describe('translations', function (): void {
     });
 
     it('loads PHP translation files from canonical script and region paths', function (): void {
-        config(['lingua.locales' => ['zh-Hant-TW']]);
+        config(['lingua.locales' => ['en', 'zh-Hant-TW']]);
         $localePath = lang_path('zh_Hant_TW');
         File::ensureDirectoryExists($localePath);
         File::put($localePath.'/messages.php', '<?php return ["welcome" => "歡迎!"];');
