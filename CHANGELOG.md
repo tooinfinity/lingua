@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 ### Fixed
 
+- **Laravel/Inertia CI compatibility matrix** - Added explicit test jobs for Laravel 12 + Inertia 2 + Testbench 10 and Laravel 13 + Inertia 3 + Testbench 11 across Ubuntu and Windows with lowest/stable dependency preferences; job names now identify the tested combination (#54).
 - **List-valued PHP translation fallback** - PHP fallback merging now replaces current-locale lists as a whole instead of combining values by numeric index, while retaining recursive fallback for keyed maps. Eager and lazy PHP translation loading behave consistently (#53).
 - **Reproducible Composer CI dependencies** - Committed `composer.lock` and updated stable CI jobs to install the pinned dependency set; the blocking security audit now targets production dependencies only (#50).
 - **Locale-switch spelling normalization** - The `POST /locale` endpoint now accepts hyphenated, underscored, and case-variant spellings for supported locales, matching `Lingua::setLocale()` behavior (#48).

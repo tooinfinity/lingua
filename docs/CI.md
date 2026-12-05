@@ -20,7 +20,7 @@ The `test` compatibility matrix is intentionally different: it updates dependenc
 |-----|---------|---------|
 | `validate` | Validates `composer.json` and proves the committed `composer.lock` is consistent and installable (`composer validate --strict` + `composer install`). | `ubuntu-latest`, PHP 8.4 |
 | `quality` | Installs the committed lock file and runs the complete project quality suite — the same checks available locally via `composer test`: Pint (`--test`), Pest type coverage (`--exactly=100`), Pest unit tests + coverage (`--coverage --exactly=100`), PHPStan (level `max`), and Rector dry-run. Thresholds are not weakened. | `ubuntu-latest`, PHP 8.4, locked dependencies |
-| `test` | Compatibility matrix across the supported PHP/Laravel/Inertia versions declared in `composer.json` (PHP 8.4; Laravel 12.x + Inertia 2.x + Testbench 10.x; Laravel 13.x + Inertia 3.x + Testbench 11.x), each with `prefer-lowest` and `prefer-stable` dependencies, on Ubuntu and Windows. Resolves each set from the manifest, independent of the committed lock file, then runs `composer test:unit`. Job names encode the PHP, OS, Laravel, and dependency combination so failures identify exactly which combination failed. | matrix |
+| `test` | Compatibility matrix across PHP 8.4, both supported stacks (Laravel 12.x + Inertia 2.x + Testbench 10.x; Laravel 13.x + Inertia 3.x + Testbench 11.x), Ubuntu and Windows, and `prefer-lowest` and `prefer-stable` dependencies: 8 combinations total. Resolves each set from the manifest, independent of the committed lock file, then runs `composer test:unit`. Job names identify PHP, Laravel, Inertia, OS, and dependency preference so failures identify exactly which combination failed. | matrix |
 | `audit` | Installs only production dependencies from the committed lock file and audits the locked production dependency set (`composer install --no-dev`, `composer audit --no-dev --locked`). Dev-tool advisories do not block this production-security gate; they must be triaged separately. | `ubuntu-latest`, PHP 8.4 |
 
 All jobs are independent and run in parallel, so each reports its own failure without being blocked by another job.
@@ -31,7 +31,7 @@ Maintainers should require the following status checks on the `main` branch (via
 
 1. **`Tests / Validate Composer manifest & lock file`** (`validate`)
 2. **`Tests / Quality suite (Pint, coverage, type coverage, PHPStan, Rector)`** (`quality`)
-3. **`Tests / Tests P8.4 - L... - ... - ...`** (`test`) — every matrix combination must pass
+3. **`Tests / Tests PHP 8.4 - Laravel ... - Inertia ... - ... - ...`** (`test`) — all 8 matrix combinations must pass
 4. **`Tests / Composer dependency security audit`** (`audit`)
 
 Do not merge a pull request unless all required checks are green. If `audit` reports a production dependency vulnerability, either fix it or document a narrowly scoped exception — do not broadly suppress audit findings. Advisories in dev-only tooling are outside this blocking job and should be assessed separately.
