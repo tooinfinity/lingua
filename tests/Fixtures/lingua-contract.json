@@ -1,0 +1,18 @@
+{
+  "locale": "ar",
+  "locales": ["en", "fr", "ar"],
+  "translations": {
+    "messages": {
+      "welcome": "مرحباً",
+      "greeting": "مرحباً :name"
+    },
+    "nested": {
+      "group": {
+        "deep": "قيمة عميقة"
+      }
+    },
+    "auth.login": "تسجيل الدخول"
+  },
+  "direction": "rtl",
+  "isRtl": true
+}

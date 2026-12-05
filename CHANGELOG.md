@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 ### Added
 
+- **Shared Inertia payload contract fixture** - Added a canonical JSON payload fixture and middleware contract test to keep the backend payload shape pinned for frontend adapters (related to [lingua-react #53](https://github.com/tooinfinity/lingua-react/issues/53)).
 - **Exclude server-only translation groups from middleware payloads** - Added `lingua.excluded_groups` to omit PHP translation groups from eager and lazy Inertia sharing without changing server-side translation access; JSON translation maps are unaffected (#49).
 - **Configurable custom locale resolvers** - Register `LocaleResolverInterface` class names in `lingua.resolvers.custom`; Lingua resolves them through Laravel's container after the built-in resolvers, preserving existing precedence (#47).
 - **Default-locale fallback in `availableGroups()`** - `Lingua::availableGroups()` now returns the union of translation groups present in the current locale and the default locale (when they differ), deduplicated and sorted, so the result matches the groups resolvable via `translationGroup()` after default-locale fallback (#40).
