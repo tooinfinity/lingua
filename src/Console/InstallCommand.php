@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace TooInfinity\Lingua\Console;
 
 use Illuminate\Console\Command;
+use Illuminate\Process\Exceptions\ProcessTimedOutException;
 use Illuminate\Support\Facades\Process;
+use Symfony\Component\Process\Exception\RuntimeException as ProcessRuntimeException;
 
 use function Laravel\Prompts\error;
 use function Laravel\Prompts\info;
@@ -20,6 +22,8 @@ use function Laravel\Prompts\spin;
  */
 final class InstallCommand extends Command
 {
+    private const int INSTALL_TIMEOUT_SECONDS = 600;
+
     /**
      * The name and signature of the console command.
      */
@@ -105,10 +109,26 @@ final class InstallCommand extends Command
 
         $command = $this->buildInstallCommand($packageManager);
 
-        $result = spin(
-            callback: fn () => Process::run($command),
-            message: 'Installing npm package...'
-        );
+        try {
+            $result = spin(
+                callback: fn () => Process::path(base_path())
+                    ->timeout(self::INSTALL_TIMEOUT_SECONDS)
+                    ->run($command),
+                message: 'Installing npm package...'
+            );
+        } catch (ProcessTimedOutException) {
+            error(sprintf(
+                'Failed to install @tooinfinity/lingua-react: the package manager timed out after %s seconds.',
+                self::INSTALL_TIMEOUT_SECONDS
+            ));
+
+            return false;
+        } catch (ProcessRuntimeException $exception) {
+            error('Failed to start the package manager process.');
+            error($exception->getMessage());
+
+            return false;
+        }
 
         if (! $result->successful()) {
             error('Failed to install @tooinfinity/lingua-react.');

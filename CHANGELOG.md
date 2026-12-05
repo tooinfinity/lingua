@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 ### Fixed
 
+- **React adapter installation process** - Run package-manager installs from the Laravel application's base path with a 10-minute timeout, and report timeout or process-start failures as friendly installer errors (#61).
 - **Request-bound cookie resolution documentation** - Clarified that omitting the request argument uses Laravel's container-bound current request in HTTP contexts, while CLI/no-request contexts have no incoming browser cookie; updated precedence examples and added a regression test (#59).
 - **Inertia locale consistency** - Shared payload metadata and translations now use Laravel's active locale when Inertia evaluates the lazy props, including locale changes later in the request (#58).
 - **Unsupported default locale validation** - The effective default locale is now validated against `lingua.locales`; an unsupported `lingua.default` or captured `app.locale` throws `UnsupportedLocaleException` instead of silently returning a locale absent from `supportedLocales()` (#57).
