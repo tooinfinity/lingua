@@ -506,7 +506,7 @@ final readonly class Lingua
             /** @var array<string, mixed> $groupTranslations */
             $groupTranslations = $translations[$group];
 
-            $translations[$group] = array_replace_recursive($fallbackGroupTranslations, $groupTranslations);
+            $translations[$group] = $this->mergeFallbackValues($fallbackGroupTranslations, $groupTranslations);
         }
 
         return $translations;
@@ -535,9 +535,47 @@ final readonly class Lingua
         }
 
         /** @var array<string, mixed> $merged */
-        $merged = array_replace_recursive($fallbackTranslations, $translations);
+        $merged = $this->mergeFallbackValues($fallbackTranslations, $translations);
 
         return $merged;
+    }
+
+    /**
+     * Recursively merge keyed translation maps while replacing lists as a whole.
+     *
+     * @param  array<string|int, mixed>  $fallbackValues
+     * @param  array<string|int, mixed>  $currentValues
+     * @return array<string|int, mixed>
+     */
+    private function mergeFallbackValues(array $fallbackValues, array $currentValues): array
+    {
+        if (($fallbackValues !== [] && array_is_list($fallbackValues))
+            || ($currentValues !== [] && array_is_list($currentValues))) {
+            return $currentValues;
+        }
+
+        foreach ($currentValues as $key => $currentValue) {
+            if (! array_key_exists($key, $fallbackValues)) {
+                $fallbackValues[$key] = $currentValue;
+
+                continue;
+            }
+
+            $fallbackValue = $fallbackValues[$key];
+
+            if (is_array($fallbackValue)
+                && is_array($currentValue)
+                && ! array_is_list($fallbackValue)
+                && ! array_is_list($currentValue)) {
+                $fallbackValues[$key] = $this->mergeFallbackValues($fallbackValue, $currentValue);
+
+                continue;
+            }
+
+            $fallbackValues[$key] = $currentValue;
+        }
+
+        return $fallbackValues;
     }
 
     /**

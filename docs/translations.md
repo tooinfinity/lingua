@@ -154,9 +154,11 @@ When the current locale matches the default locale, no fallback merge occurs.
 
 ### PHP driver fallback
 
-Fallback is applied per group using `array_replace_recursive`, so nested keys
+Fallback is applied per group by recursively merging keyed maps. Missing keys
 from the default locale are preserved while current-locale values take
-precedence.
+precedence. List-valued entries are replaced as a whole, not merged by numeric
+index; this applies to nested lists too. An explicit empty list in the current
+locale replaces the fallback list.
 
 ### JSON driver fallback
 
