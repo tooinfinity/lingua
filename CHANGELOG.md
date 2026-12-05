@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Added real `react-dom/server` rendering coverage in a Node environment and
+  `hydrateRoot` coverage to verify `useTranslations()` renders and hydrates
+  without recoverable errors.
+
 ### Breaking Changes
 
 - **Major release required:** the package is ESM-only; CommonJS `require()` is

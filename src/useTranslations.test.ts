@@ -413,7 +413,7 @@ describe('useTranslations', () => {
     });
   });
 
-  describe('SSR safety (server-side render)', () => {
+  describe('browser-environment safety guard (not a server render)', () => {
     it('reads only Inertia props and never touches browser-only storage/location APIs during render', () => {
       const touched = new Set<string>();
       // `window`/`document` are provided by the happy-dom environment and are
@@ -460,8 +460,8 @@ describe('useTranslations', () => {
     });
   });
 
-  describe('hydration simulation (server props → client props)', () => {
-    it('hydrates from the server payload, then updates with the client payload on rerender', () => {
+  describe('Inertia props update after initial render (not React hydration)', () => {
+    it('reflects updated Inertia props after rerender', () => {
       const server = linguaPageProps(
         makeLingua({
           locale: 'en',
@@ -479,14 +479,14 @@ describe('useTranslations', () => {
 
       const { result, rerender } = renderHookWith(server);
 
-      // Server-rendered HTML hydrates with the server payload.
+      // The initial Inertia props provide the expected translations and locale.
       expect(result.current.__('messages.welcome')).toBe('Welcome');
       expect(result.current.locale).toBe('en');
       expect(result.current.__('messages.greeting', { name: 'Jane' })).toBe(
         'Hello Jane'
       );
 
-      // Client hydrates with the updated client payload; no errors or mismatches.
+      // Updating the mocked page props and rerendering reflects the new payload.
       currentPage.props = client;
       rerender();
 
