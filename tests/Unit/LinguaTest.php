@@ -625,6 +625,7 @@ describe('payload', function (): void {
                 ],
                 'direction' => $this->lingua->getDirection(),
                 'isRtl' => $this->lingua->isRtl(),
+                'localeSwitchEndpoint' => '/locale',
             ])
                 ->and($payload['direction'])->toBe('rtl')
                 ->and($payload['isRtl'])->toBeTrue();

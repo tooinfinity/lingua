@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 ### Added
 
 - **Inertia response integration coverage** - Added a real Inertia response test for serialized Lingua shared props, locale switching, and partial reloads (#55).
+- **Configured locale-switch endpoint in payload** - Publish the URL generated from `lingua.locale.update` in the Inertia payload so adapters can honor custom route prefixes (related to [lingua-react #54](https://github.com/tooinfinity/lingua-react/issues/54)).
 - **Shared Inertia payload contract fixture** - Added a canonical JSON payload fixture and middleware contract test to keep the backend payload shape pinned for frontend adapters (related to [lingua-react #53](https://github.com/tooinfinity/lingua-react/issues/53)).
 - **Exclude server-only translation groups from middleware payloads** - Added `lingua.excluded_groups` to omit PHP translation groups from eager and lazy Inertia sharing without changing server-side translation access; JSON translation maps are unaffected (#49).
 - **Configurable custom locale resolvers** - Register `LocaleResolverInterface` class names in `lingua.resolvers.custom`; Lingua resolves them through Laravel's container after the built-in resolvers, preserving existing precedence (#47).

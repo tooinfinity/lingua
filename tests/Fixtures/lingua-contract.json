@@ -14,5 +14,6 @@
     "auth.login": "تسجيل الدخول"
   },
   "direction": "rtl",
-  "isRtl": true
+  "isRtl": true,
+  "localeSwitchEndpoint": "/locale"
 }

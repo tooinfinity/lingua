@@ -82,11 +82,26 @@ it('shares translations via inertia', function (): void {
         ->toHaveKey('locales')
         ->toHaveKey('translations')
         ->toHaveKey('direction')
-        ->toHaveKey('isRtl');
+        ->toHaveKey('isRtl')
+        ->toHaveKey('localeSwitchEndpoint');
 
     expect($linguaData['locale'])->toBe('en');
     expect($linguaData['locales'])->toBe(['en', 'fr', 'es']);
+    expect($linguaData['localeSwitchEndpoint'])->toBe('/locale');
     expect($linguaData)->toBe(app(Lingua::class)->payload());
+});
+
+it('publishes the registered locale-switch route including its prefix', function (): void {
+    $route = Route::getRoutes()->getByName('lingua.locale.update');
+    $originalUri = $route->uri();
+
+    try {
+        $route->setUri('admin/locale');
+
+        expect(app(Lingua::class)->payload()['localeSwitchEndpoint'])->toBe('/admin/locale');
+    } finally {
+        $route->setUri($originalUri);
+    }
 });
 
 it('matches the canonical Inertia payload contract fixture', function (): void {
