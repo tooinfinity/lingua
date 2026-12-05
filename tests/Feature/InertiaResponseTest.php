@@ -27,10 +27,6 @@ beforeEach(function (): void {
     });
 });
 
-afterEach(function (): void {
-    File::deleteDirectory(lang_path());
-});
-
 it('uses Laravel active locale for lazy Inertia payload after downstream locale changes', function (): void {
     $this->get('/inertia-lingua-active-locale', ['X-Inertia' => 'true'])
         ->assertOk()

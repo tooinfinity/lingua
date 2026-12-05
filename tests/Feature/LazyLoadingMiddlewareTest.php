@@ -28,10 +28,6 @@ beforeEach(function (): void {
     });
 });
 
-afterEach(function (): void {
-    File::deleteDirectory(lang_path());
-});
-
 describe('middleware translations', function (): void {
     it('loads all translations by default', function (): void {
         $response = $this->get('/test-all');
