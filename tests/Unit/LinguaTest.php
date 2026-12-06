@@ -8,6 +8,7 @@ use TooInfinity\Lingua\Contracts\LocaleResolverInterface;
 use TooInfinity\Lingua\Exceptions\MalformedTranslationFileException;
 use TooInfinity\Lingua\Exceptions\UnsupportedLocaleException;
 use TooInfinity\Lingua\Lingua;
+use TooInfinity\Lingua\Support\TranslationDrivers\PhpTranslationDriver;
 
 beforeEach(function (): void {
     $this->lingua = app(Lingua::class);
@@ -795,9 +796,9 @@ describe('Lingua Coverage Edge Cases', function (): void {
     });
 
     it('skips non-array fallback groups in merge', function (): void {
-        $lingua = new Lingua($this->app);
+        $driver = new PhpTranslationDriver($this->app);
 
-        $method = new ReflectionMethod(Lingua::class, 'mergeFallbackGroups');
+        $method = new ReflectionMethod(PhpTranslationDriver::class, 'mergeFallbackGroups');
 
         $fallback = [
             'common' => ['app' => 'Base'],
@@ -808,7 +809,7 @@ describe('Lingua Coverage Edge Cases', function (): void {
         ];
 
         /** @var array<string, mixed> $merged */
-        $merged = $method->invoke($lingua, $fallback, $current);
+        $merged = $method->invoke($driver, $fallback, $current);
 
         expect($merged)->toBe([
             'common' => ['app' => 'Current'],

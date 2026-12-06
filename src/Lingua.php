@@ -11,10 +11,7 @@ use Illuminate\Contracts\Session\Session;
 use Illuminate\Foundation\Application;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cookie;
-use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Route;
-use JsonException;
-use stdClass;
 use TooInfinity\Lingua\Contracts\LocaleResolverInterface;
 use TooInfinity\Lingua\Exceptions\InvalidTranslationGroupException;
 use TooInfinity\Lingua\Exceptions\MalformedTranslationFileException;
@@ -22,10 +19,16 @@ use TooInfinity\Lingua\Exceptions\UnsupportedLocaleException;
 use TooInfinity\Lingua\Support\Resolvers\AcceptLanguageResolver;
 use TooInfinity\Lingua\Support\Resolvers\CookieResolver;
 use TooInfinity\Lingua\Support\Resolvers\SessionResolver;
+use TooInfinity\Lingua\Support\TranslationDrivers\JsonTranslationDriver;
+use TooInfinity\Lingua\Support\TranslationDrivers\PhpTranslationDriver;
 
 final readonly class Lingua
 {
     private string $applicationDefaultLocale;
+
+    private PhpTranslationDriver $phpTranslationDriver;
+
+    private JsonTranslationDriver $jsonTranslationDriver;
 
     /**
      * @param  array<LocaleResolverInterface>|null  $resolvers
@@ -42,6 +45,8 @@ final readonly class Lingua
         $locale = $applicationDefaultLocale ?? $config->get('app.locale');
 
         $this->applicationDefaultLocale = $this->normalizeLocale($locale ?? 'en');
+        $this->phpTranslationDriver = new PhpTranslationDriver($this->app);
+        $this->jsonTranslationDriver = new JsonTranslationDriver($this->app);
     }
 
     /**
@@ -268,10 +273,10 @@ final readonly class Lingua
         $locale = $this->getLocale();
         $defaultLocale = $this->getDefaultLocale();
 
-        $groups = $this->groupsForLocale($locale);
+        $groups = $this->phpTranslationDriver->groupsForLocale($locale);
 
         if ($defaultLocale !== $locale) {
-            $groups = array_unique(array_merge($groups, $this->groupsForLocale($defaultLocale)));
+            $groups = array_unique(array_merge($groups, $this->phpTranslationDriver->groupsForLocale($defaultLocale)));
         }
 
         sort($groups);
@@ -385,7 +390,7 @@ final readonly class Lingua
     }
 
     /**
-     * Load all translations for a specific locale and apply the configured fallback.
+     * Load all translations for a specific locale using the configured driver.
      *
      * @return array<string, mixed>
      *
@@ -395,21 +400,13 @@ final readonly class Lingua
      */
     private function loadTranslationsForLocale(string $locale): array
     {
-        /** @var ConfigRepository $config */
-        $config = $this->app->make(ConfigRepository::class);
+        $defaultLocale = $this->getDefaultLocale();
 
-        /** @var string $driver */
-        $driver = $config->get('lingua.translation_driver', 'php');
-
-        if ($driver === 'json') {
-            $translations = $this->loadJsonTranslationsForLocale($locale);
-
-            return $this->applyFallbackForJson($translations, $locale);
+        if ($this->usesJsonTranslationDriver()) {
+            return $this->jsonTranslationDriver->translationsForLocale($locale, $defaultLocale);
         }
 
-        $translations = $this->loadPhpTranslationsForLocale($locale);
-
-        return $this->applyFallbackForAllGroups($translations, $locale);
+        return $this->phpTranslationDriver->translationsForLocale($locale, $defaultLocale);
     }
 
     /**
@@ -419,23 +416,19 @@ final readonly class Lingua
      * @return array<string, mixed>
      *
      * @throws BindingResolutionException
+     * @throws InvalidTranslationGroupException
      */
     private function loadGroupsForLocale(array $groups, string $locale): array
     {
-        if ($groups === []) {
+        if ($groups === [] || $this->usesJsonTranslationDriver()) {
             return [];
         }
 
-        $translations = [];
-
-        foreach ($groups as $group) {
-            $groupTranslations = $this->loadGroupForLocale($group, $locale);
-            if ($groupTranslations !== []) {
-                $translations[$group] = $groupTranslations;
-            }
-        }
-
-        return $translations;
+        return $this->phpTranslationDriver->translationsForGroups(
+            $groups,
+            $locale,
+            $this->getDefaultLocale(),
+        );
     }
 
     /**
@@ -444,385 +437,27 @@ final readonly class Lingua
      * @return array<string, mixed>
      *
      * @throws BindingResolutionException
+     * @throws InvalidTranslationGroupException
      */
     private function loadGroupForLocale(string $group, string $locale): array
     {
-        /** @var string $driver */
-        $driver = $this->app->make(ConfigRepository::class)->get('lingua.translation_driver', 'php');
-
-        // JSON translations use a single flat file and have no concept of
-        // groups. Return an empty array instead of silently reading PHP files.
-        if ($driver === 'json') {
+        if ($this->usesJsonTranslationDriver()) {
             return [];
         }
 
-        $this->validateTranslationGroup($group);
-
-        $translations = $this->loadPhpTranslationGroup($locale, $group);
-
-        return $this->applyFallbackForGroup($group, $translations, $locale);
+        return $this->phpTranslationDriver->translationGroup(
+            $group,
+            $locale,
+            $this->getDefaultLocale(),
+        );
     }
 
-    /**
-     * Get the translation group file names available for a given locale.
-     *
-     * @return array<string>
-     */
-    private function groupsForLocale(string $locale): array
+    private function usesJsonTranslationDriver(): bool
     {
-        $path = $this->app->langPath($locale);
+        /** @var ConfigRepository $config */
+        $config = $this->app->make(ConfigRepository::class);
 
-        if (! File::isDirectory($path)) {
-            return [];
-        }
-
-        $groups = [];
-        $files = File::files($path);
-
-        foreach ($files as $file) {
-            if ($file->getExtension() === 'php') {
-                $groups[] = $file->getFilenameWithoutExtension();
-            }
-        }
-
-        return $groups;
-    }
-
-    /**
-     * Load translations from PHP files in lang/{locale}/*.php for a specific locale.
-     *
-     * @return array<string, mixed>
-     */
-    private function loadPhpTranslationsForLocale(string $locale): array
-    {
-        $path = $this->app->langPath($locale);
-
-        if (! File::isDirectory($path)) {
-            return [];
-        }
-
-        $translations = [];
-        $files = File::files($path);
-
-        foreach ($files as $file) {
-            if ($file->getExtension() !== 'php') {
-                continue;
-            }
-
-            $key = $file->getFilenameWithoutExtension();
-            $content = require $file->getPathname();
-
-            if (is_array($content)) {
-                $translations[$key] = $content;
-            }
-        }
-
-        return $translations;
-    }
-
-    /**
-     * Apply fallback translations for all groups loaded in bulk.
-     *
-     * @param  array<string, mixed>  $translations
-     * @return array<string, mixed>
-     *
-     * @throws BindingResolutionException
-     */
-    private function applyFallbackForAllGroups(array $translations, string $currentLocale): array
-    {
-        $defaultLocale = $this->getDefaultLocale();
-
-        if ($defaultLocale === $currentLocale) {
-            return $translations;
-        }
-
-        $fallbackTranslations = $this->loadPhpTranslationsForLocale($defaultLocale);
-
-        if ($fallbackTranslations === []) {
-            return $translations;
-        }
-
-        return $this->mergeFallbackGroups($fallbackTranslations, $translations);
-    }
-
-    /**
-     * Merge fallback translations with current translations for PHP groups.
-     *
-     * @param  array<string, mixed>  $fallbackTranslations
-     * @param  array<string, mixed>  $translations
-     * @return array<string, mixed>
-     */
-    private function mergeFallbackGroups(array $fallbackTranslations, array $translations): array
-    {
-        foreach ($fallbackTranslations as $group => $fallbackGroupTranslations) {
-            if (! is_array($fallbackGroupTranslations)) {
-                continue;
-            }
-
-            if (! isset($translations[$group]) || ! is_array($translations[$group])) {
-                $translations[$group] = $fallbackGroupTranslations;
-
-                continue;
-            }
-
-            /** @var array<string, mixed> $groupTranslations */
-            $groupTranslations = $translations[$group];
-
-            $translations[$group] = $this->mergeFallbackValues($fallbackGroupTranslations, $groupTranslations);
-        }
-
-        return $translations;
-    }
-
-    /**
-     * Apply fallback translations for a single group when keys are missing.
-     *
-     * @param  array<string, mixed>  $translations
-     * @return array<string, mixed>
-     *
-     * @throws BindingResolutionException
-     */
-    private function applyFallbackForGroup(string $group, array $translations, string $currentLocale): array
-    {
-        $defaultLocale = $this->getDefaultLocale();
-
-        if ($defaultLocale === $currentLocale) {
-            return $translations;
-        }
-
-        $fallbackTranslations = $this->loadPhpTranslationGroup($defaultLocale, $group);
-
-        if ($fallbackTranslations === []) {
-            return $translations;
-        }
-
-        /** @var array<string, mixed> $merged */
-        $merged = $this->mergeFallbackValues($fallbackTranslations, $translations);
-
-        return $merged;
-    }
-
-    /**
-     * Recursively merge keyed translation maps while replacing lists as a whole.
-     *
-     * @param  array<string|int, mixed>  $fallbackValues
-     * @param  array<string|int, mixed>  $currentValues
-     * @return array<string|int, mixed>
-     */
-    private function mergeFallbackValues(array $fallbackValues, array $currentValues): array
-    {
-        if (($fallbackValues !== [] && array_is_list($fallbackValues))
-            || ($currentValues !== [] && array_is_list($currentValues))) {
-            return $currentValues;
-        }
-
-        foreach ($currentValues as $key => $currentValue) {
-            if (! array_key_exists($key, $fallbackValues)) {
-                $fallbackValues[$key] = $currentValue;
-
-                continue;
-            }
-
-            $fallbackValue = $fallbackValues[$key];
-
-            if (is_array($fallbackValue)
-                && is_array($currentValue)
-                && ! array_is_list($fallbackValue)
-                && ! array_is_list($currentValue)) {
-                $fallbackValues[$key] = $this->mergeFallbackValues($fallbackValue, $currentValue);
-
-                continue;
-            }
-
-            $fallbackValues[$key] = $currentValue;
-        }
-
-        return $fallbackValues;
-    }
-
-    /**
-     * Apply fallback translations for JSON driver.
-     *
-     * @param  array<string, mixed>  $translations
-     * @return array<string, mixed>
-     *
-     * @throws BindingResolutionException
-     */
-    private function applyFallbackForJson(array $translations, string $currentLocale): array
-    {
-        $defaultLocale = $this->getDefaultLocale();
-
-        if ($defaultLocale === $currentLocale) {
-            return $translations;
-        }
-
-        $fallbackTranslations = $this->loadJsonTranslationsForLocale($defaultLocale);
-
-        if ($fallbackTranslations === []) {
-            return $translations;
-        }
-
-        /** @var array<string, mixed> $merged */
-        $merged = array_replace_recursive($fallbackTranslations, $translations);
-
-        return $merged;
-    }
-
-    /**
-     * Load JSON translations for a specific locale.
-     *
-     * A missing file yields an empty translation set, while a malformed file
-     * is reported explicitly so configuration or syntax errors are not hidden.
-     *
-     * @return array<string, mixed>
-     *
-     * @throws BindingResolutionException
-     * @throws MalformedTranslationFileException
-     */
-    private function loadJsonTranslationsForLocale(string $locale): array
-    {
-        $path = $this->app->langPath($locale.'.json');
-
-        if (! File::exists($path)) {
-            return [];
-        }
-
-        $content = File::get($path);
-
-        try {
-            // Decode without associative arrays so the JSON top-level shape is
-            // preserved: objects become stdClass instances while arrays stay
-            // arrays. This lets us distinguish a valid empty object ({}) from
-            // an invalid empty array ([]), which both decode to [] when
-            // associative arrays are enabled.
-            $decoded = json_decode($content, false, 512, JSON_THROW_ON_ERROR);
-        } catch (JsonException $jsonException) {
-            throw new MalformedTranslationFileException($path, $jsonException->getMessage(), $jsonException->getCode(), $jsonException);
-        }
-
-        // A JSON translation file must be a top-level object of key-value pairs.
-        // Anything else (an array, scalar, null, etc.) is malformed.
-        if (! $decoded instanceof stdClass) {
-            throw new MalformedTranslationFileException(
-                $path,
-                'Expected a JSON object of translation key-value pairs, but '.gettype($decoded).' was found.',
-            );
-        }
-
-        return $this->convertJsonObjectToArray($decoded);
-    }
-
-    /**
-     * Convert a JSON object and any nested objects into associative arrays.
-     * JSON arrays remain indexed arrays.
-     *
-     * @return array<string, mixed>
-     */
-    private function convertJsonObjectToArray(stdClass $object): array
-    {
-        /** @var array<string, mixed> $properties */
-        $properties = (array) $object;
-        $translations = [];
-
-        foreach ($properties as $key => $value) {
-            $translations[$key] = $this->convertJsonValue($value);
-        }
-
-        return $translations;
-    }
-
-    /**
-     * Convert nested JSON objects while preserving JSON arrays and scalar values.
-     */
-    private function convertJsonValue(mixed $value): mixed
-    {
-        if ($value instanceof stdClass) {
-            return $this->convertJsonObjectToArray($value);
-        }
-
-        if (! is_array($value)) {
-            return $value;
-        }
-
-        foreach ($value as $key => $item) {
-            $value[$key] = $this->convertJsonValue($item);
-        }
-
-        return $value;
-    }
-
-    /**
-     * Validate a translation group name before it is used to build a file path.
-     *
-     * Rejects empty names, path separators, null bytes, traversal segments, and
-     * any name that does not match the supported translation-group naming
-     * convention (alphanumeric characters, underscores, hyphens, and dots).
-     *
-     * @throws InvalidTranslationGroupException When the group name is invalid
-     */
-    private function validateTranslationGroup(string $group): void
-    {
-        if ($group === '') {
-            throw new InvalidTranslationGroupException('Translation group name cannot be empty.');
-        }
-
-        // Reject path separators and null bytes that could escape the intended
-        // locale translation directory.
-        if (str_contains($group, '/')
-            || str_contains($group, '\\')
-            || str_contains($group, "\0")) {
-            throw new InvalidTranslationGroupException(
-                sprintf('Translation group "%s" contains invalid path characters.', $group),
-            );
-        }
-
-        // Reject current-directory and parent-directory traversal segments.
-        if ($group === '.' || $group === '..') {
-            throw new InvalidTranslationGroupException(
-                sprintf('Translation group "%s" is not a valid group name.', $group),
-            );
-        }
-
-        // Enforce the supported translation-group naming convention.
-        if (! preg_match('/^[a-zA-Z0-9_.-]+\z/', $group)) {
-            throw new InvalidTranslationGroupException(
-                sprintf('Translation group "%s" does not match the supported naming convention.', $group),
-            );
-        }
-    }
-
-    /**
-     * Load a single PHP translation group for a specific locale.
-     *
-     * @return array<string, mixed>
-     */
-    private function loadPhpTranslationGroup(string $locale, string $group): array
-    {
-        $translationDirectory = $this->app->langPath($locale);
-        $path = $translationDirectory.'/'.$group.'.php';
-
-        $resolvedPath = realpath($path);
-        $resolvedDirectory = realpath($translationDirectory);
-
-        // Never load a file that does not exist or that resolves outside the
-        // intended locale translation directory, blocking path traversal.
-        if ($resolvedPath === false || $resolvedDirectory === false) {
-            return [];
-        }
-
-        if ($resolvedPath !== $resolvedDirectory
-            && ! str_starts_with($resolvedPath, $resolvedDirectory.DIRECTORY_SEPARATOR)) {
-            return [];
-        }
-
-        $content = require $path;
-
-        if (! is_array($content)) {
-            return [];
-        }
-
-        /** @var array<string, mixed> $content */
-        return $content;
+        return $config->get('lingua.translation_driver', 'php') === 'json';
     }
 
     /**

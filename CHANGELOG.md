@@ -21,6 +21,10 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 - **Default-locale fallback in `availableGroups()`** - `Lingua::availableGroups()` now returns the union of translation groups present in the current locale and the default locale (when they differ), deduplicated and sorted, so the result matches the groups resolvable via `translationGroup()` after default-locale fallback (#40).
 - **Optional Accept-Language header locale resolver** - Added `AcceptLanguageResolver` that negotiates the locale from the HTTP `Accept-Language` request header (language ranges and quality values) against `config('lingua.locales')`. Enabled via `config('lingua.resolvers.accept_language.enabled')` (default `false`), so existing behavior is unchanged (#39).
 
+### Changed
+
+- **Isolated translation driver logic** - Moved PHP and JSON loading, validation, decoding, and fallback behavior into focused internal drivers while preserving the public `Lingua` API and existing behavior (#63).
+
 ### Fixed
 
 - **Testbench translation fixture isolation** - Translation tests now use uniquely scoped temporary language directories with teardown cleanup, preventing fixtures from overwriting or deleting Testbench's shared language files (#62).
