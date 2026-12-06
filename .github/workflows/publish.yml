@@ -34,6 +34,26 @@ jobs:
           cache: 'npm'
           registry-url: 'https://registry.npmjs.org'
 
+      - name: Verify package and release versions
+        run: |
+          PACKAGE_VERSION=$(node -p "require('./package.json').version")
+          LOCK_VERSION=$(node -p "require('./package-lock.json').version")
+          LOCK_ROOT_VERSION=$(node -p "require('./package-lock.json').packages[''].version")
+
+          if [ "$PACKAGE_VERSION" != "$LOCK_VERSION" ] || [ "$PACKAGE_VERSION" != "$LOCK_ROOT_VERSION" ]; then
+            echo "::error::Version mismatch: package.json=$PACKAGE_VERSION, package-lock.json=$LOCK_VERSION, lockfile root=$LOCK_ROOT_VERSION"
+            exit 1
+          fi
+
+          if [ "$GITHUB_EVENT_NAME" = "release" ]; then
+            RELEASE_VERSION="${GITHUB_REF_NAME#v}"
+            if [ "$PACKAGE_VERSION" != "$RELEASE_VERSION" ]; then
+              echo "::error::Release tag v$RELEASE_VERSION does not match package.json version $PACKAGE_VERSION"
+              exit 1
+            fi
+          fi
+
+          echo "✓ Package, lockfile, and release versions are consistent."
       - name: Install dependencies
         run: npm ci
 
