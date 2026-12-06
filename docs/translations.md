@@ -22,6 +22,24 @@ Configure the driver in `config/lingua.php`:
 | `php` | `lang/{locale}/*.php` | Groups keyed by file name | Yes |
 | `json` | `lang/{locale}.json` | Key-value map; nested objects become arrays | No |
 
+### Source compatibility with Laravel
+
+Lingua reads translation files directly from the application's `lang` directory;
+its payload is not a mirror of every source Laravel's `__()` helper can resolve.
+The PHP driver reads only `lang/{locale}/*.php`, and the JSON driver reads only
+`lang/{locale}.json`. Neither driver uses Laravel's registered translation
+loader, so framework language files, additional registered paths, JSON paths,
+and package namespaces are not automatically included. A translation can
+therefore resolve through `__()` while being absent from the Lingua payload.
+
+To include Laravel's built-in English translations, run `php artisan lang:publish`
+and configure the locale as supported. This publishes files such as
+`lang/en/validation.php`, which Lingua's PHP driver can then load. For other
+locales or the JSON driver, provide the translations under Lingua's documented
+application paths (`lang/{locale}/*.php` or `lang/{locale}.json`). Package or
+custom-path translations must likewise be copied or adapted to those paths if
+they need to be sent to the frontend.
+
 ### PHP translations (default)
 
 PHP translations are organized in groups (files) under `lang/{locale}/`. The
