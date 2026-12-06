@@ -1,6 +1,6 @@
 {
   "name": "@tooinfinity/lingua-react",
-  "version": "1.4.1",
+  "version": "2.0.0",
   "description": "React bindings for Laravel Lingua - translations made easy with Inertia.js",
   "type": "module",
   "module": "./dist/lingua-react.js",
