@@ -3,6 +3,7 @@
 React bindings for [Laravel Lingua](https://github.com/tooinfinity/lingua) - seamless translations with Inertia.js.
 
 [![npm version](https://img.shields.io/npm/v/@tooinfinity/lingua-react)](https://www.npmjs.com/package/@tooinfinity/lingua-react)
+[![npm downloads](https://img.shields.io/npm/dt/@tooinfinity/lingua-react)](https://www.npmjs.com/package/@tooinfinity/lingua-react)
 [![TypeScript](https://img.shields.io/badge/TypeScript-Ready-blue.svg)](https://www.typescriptlang.org/)
 [![License](https://img.shields.io/npm/l/@tooinfinity/lingua-react)](LICENSE.md)
 
