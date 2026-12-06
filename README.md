@@ -239,8 +239,10 @@ Lingua supports PHP and JSON translation files. Configure the driver in
 'translation_driver' => 'php', // or 'json'
 ```
 
-See the [translation sources guide](./docs/translations.md) for file layouts,
-examples, and driver behavior.
+Both drivers load only files from the application's `lang` directory; they do
+not automatically include Laravel framework or package translation sources that
+`__()` may resolve. See the [translation sources guide](./docs/translations.md#source-compatibility-with-laravel)
+for details and the publishing workaround.
 
 ## Custom Controller
 

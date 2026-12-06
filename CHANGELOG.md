@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 ### Changed
 
+- **Clarified translation source compatibility** - Documented that PHP and JSON payloads read only application `lang` files, not Laravel's framework, additional-path, or package-namespace sources; added the `lang:publish` workaround and regression coverage for framework translations (#64).
 - **Isolated translation driver logic** - Moved PHP and JSON loading, validation, decoding, and fallback behavior into focused internal drivers while preserving the public `Lingua` API and existing behavior (#63).
 
 ### Fixed
