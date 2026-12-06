@@ -15,7 +15,9 @@ Share Laravel translations with your Inertia.js + React frontend.
 |---------|--------------------|
 | Laravel | 12.x, 13.x |
 | Inertia.js (Laravel adapter) | 2.x, 3.x |
-| PHP | 8.4+ |
+| PHP | 8.4+ (CI-tested on 8.4 and 8.5) |
+
+CI tests both supported Laravel/Inertia stacks on PHP 8.4 and 8.5.
 
 Laravel 11 support was dropped in the 0.3.0 release. If you are still on Laravel 11,
 pin `tooinfinity/lingua` to `^0.2.0`.

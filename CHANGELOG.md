@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 ### Added
 
+- **PHP 8.5 CI coverage** - Extended the compatibility matrix to test PHP 8.5 across supported Laravel/Inertia stacks, operating systems, and dependency preferences (#65).
 - **Provider boot-time configuration coverage** - Verify route enablement, prefix, custom controller, route middleware, and middleware-group registration against the router after a fresh provider boot (#60).
 - **Inertia response integration coverage** - Added a real Inertia response test for serialized Lingua shared props, locale switching, and partial reloads (#55).
 - **Configured locale-switch endpoint in payload** - Publish the URL generated from `lingua.locale.update` in the Inertia payload so adapters can honor custom route prefixes (related to [lingua-react #54](https://github.com/tooinfinity/lingua-react/issues/54)).
