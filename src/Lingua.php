@@ -56,8 +56,6 @@ final readonly class Lingua
      */
     public function getLocale(?Request $request = null): string
     {
-        $this->app->make(ConfigRepository::class);
-
         $default = $this->getDefaultLocale();
         $resolvedLocale = $this->resolveLocale($request);
 
@@ -160,16 +158,9 @@ final readonly class Lingua
     public function validateLocale(string $locale): void
     {
         $supportedLocales = $this->supportedLocales();
-
-        // Also normalize supported locales for comparison
-        $normalizedSupported = array_map(
-            $this->normalizeLocale(...),
-            $supportedLocales
-        );
-
         $normalizedLocale = $this->normalizeLocale($locale);
 
-        if (! in_array($normalizedLocale, $normalizedSupported, true)) {
+        if (! in_array($normalizedLocale, $supportedLocales, true)) {
             throw new UnsupportedLocaleException($normalizedLocale, $supportedLocales);
         }
     }
