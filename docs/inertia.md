@@ -52,14 +52,14 @@ unless an explicit locale is supplied:
 |----------|------|-------------|
 | `locale` | `string` | The currently resolved locale |
 | `locales` | `string[]` | All configured supported locales |
-| `translations` | `object` | Translation groups keyed by group name (PHP driver) or a translation map (JSON driver) |
+| `translations` | recursive JSON-compatible values | Translation groups keyed by group name (PHP driver) or a translation map (JSON driver); nested maps, lists, and scalar leaves are preserved |
 | `direction` | `'ltr' \| 'rtl'` | Text direction for the current locale |
 | `isRtl` | `boolean` | Whether the current locale is right-to-left |
 
 The `translations` shape depends on the configured `translation_driver`:
 
 - `php` (default): groups keyed by file name — `{ "messages": { ... }, "validation": { ... } }`.
-- `json`: a key-value map; nested JSON objects become associative arrays in PHP — `{ "Welcome!": "Welcome!", "auth": { "login": "Login" } }`.
+- `json`: a key-value map; nested JSON objects become associative arrays in PHP, JSON arrays remain indexed arrays, and scalar leaves are preserved — `{ "Welcome!": "Welcome!", "auth": { "login": "Login" }, "items": ["one", "two"], "count": 2 }`.
 
 Pass PHP group names to limit the payload, or an empty list to omit translations:
 
@@ -72,6 +72,12 @@ Omitting the argument includes all translations. `lingua.excluded_groups` is
 applied to PHP payloads only; those groups remain available through the
 server-side translation APIs. JSON translations are ungrouped, so group-limited
 loading is not applicable to that driver.
+
+Translation values form a recursive JSON-compatible tree: maps, lists, and
+string, number, boolean, or `null` leaves. Frontend adapters may expose their
+own lookup semantics; the React adapter's `__()` helper returns string leaves
+only and returns the key for a non-string terminal value. Read the raw
+`translations` prop to consume lists or scalar values.
 
 ## Consuming the payload
 

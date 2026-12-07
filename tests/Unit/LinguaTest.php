@@ -339,6 +339,27 @@ describe('translations', function (): void {
         File::deleteDirectory(lang_path());
     });
 
+    it('preserves JSON-compatible values in PHP translation payloads', function (): void {
+        $langPath = lang_path('en');
+        File::ensureDirectoryExists($langPath);
+
+        $translations = [
+            'welcome' => 'Welcome',
+            'quantity' => 2,
+            'enabled' => true,
+            'nullable' => null,
+            'items' => ['first', 'second'],
+            'nestedItems' => [['label' => 'first']],
+        ];
+        File::put($langPath.'/messages.php', '<?php return '.var_export($translations, true).';');
+
+        try {
+            expect($this->lingua->payload()['translations']['messages'])->toBe($translations);
+        } finally {
+            File::deleteDirectory(lang_path());
+        }
+    });
+
     it('loads multiple translation files', function (): void {
         $langPath = lang_path('en');
         File::ensureDirectoryExists($langPath);
