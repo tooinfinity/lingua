@@ -20,7 +20,7 @@ Configure the driver in `config/lingua.php`:
 | Driver | Source | Shape | Default |
 |--------|--------|-------|---------|
 | `php` | `lang/{locale}/*.php` | Groups keyed by file name | Yes |
-| `json` | `lang/{locale}.json` | Key-value map; nested objects become arrays | No |
+| `json` | `lang/{locale}.json` | Key-value map; nested objects become associative arrays, lists remain indexed arrays, and scalar values are preserved | No |
 
 ### Source compatibility with Laravel
 
@@ -67,11 +67,15 @@ return [
 ];
 ```
 
-Each group file must return an array. Non-array files are skipped.
+Each group file must return an array. Non-array files are skipped. Nested
+arrays can represent maps or lists, and JSON-compatible scalar leaves (strings,
+numbers, booleans, and `null`) are preserved in the payload.
 
 ### JSON translations
 
-JSON translations use a key-value structure in `lang/{locale}.json`. Nested objects are supported and returned as associative arrays:
+JSON translations use a top-level object in `lang/{locale}.json`. Nested JSON
+objects become associative arrays in PHP, arrays remain indexed lists, and
+string, number, boolean, and `null` leaves are preserved:
 
 ```
 lang/
@@ -86,6 +90,12 @@ lang/
   "Hello, :name!": "Hello, :name!",
   "auth": {
     "login": "Login"
+  },
+  "items": ["one", "two"],
+  "metadata": {
+    "count": 2,
+    "enabled": true,
+    "optional": null
   }
 }
 ```
