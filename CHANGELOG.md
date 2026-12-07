@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Breaking Changes
 
+- **Major release required:** `TranslationValue` now models recursive JSON-compatible maps, lists, and scalar leaves (`string`, `number`, `boolean`, and `null`) emitted by Laravel Lingua ([#94](https://github.com/tooinfinity/lingua/issues/94)). Consumers that access nested translation values directly must narrow arrays and non-string values before using them as message maps. The `__()` helper remains string-returning and falls back to the key for non-string terminal values.
 - **Major release required:** the package is ESM-only; CommonJS `require()` is
   no longer advertised or supported. Consumers must migrate to ESM imports or
   an ESM-capable bundler. This removes the unusable CJS entry point, which

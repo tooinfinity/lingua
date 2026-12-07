@@ -1,17 +1,22 @@
 /**
- * A recursive translation-message value.
- *
- * Leaves are strings - the value kind the PHP Lingua package actually emits
- * (they may contain Laravel `:placeholder` syntax). Internal nodes are objects
- * that group related messages under string keys. This mirrors the shared
- * Inertia payload contract and stays framework-neutral so a future Vue adapter
- * can reuse it.
+ * A recursive JSON-compatible translation value emitted in the shared Inertia
+ * payload. Values may be strings, numbers, booleans, null, lists, or objects
+ * grouping related messages under string keys. The `__` helper returns only
+ * string leaves; inspect `translations` directly to consume other values.
+ * This mirrors the framework-neutral payload contract so other adapters can
+ * reuse it.
  */
 export interface TranslationMessageMap {
   [key: string]: TranslationValue;
 }
 
-export type TranslationValue = string | TranslationMessageMap;
+export type TranslationValue =
+  | string
+  | number
+  | boolean
+  | null
+  | TranslationValue[]
+  | TranslationMessageMap;
 
 /**
  * The lingua data structure shared via Inertia props
@@ -35,7 +40,8 @@ export interface LinguaPageProps {
 }
 
 /**
- * Translation function type - uses Laravel's __ convention
+ * String translation lookup using Laravel's `__` convention. Missing keys and
+ * values that resolve to a non-string terminal value return the key unchanged.
  */
 export type TranslateFunction = (key: string, replacements?: Record<string, string | number>) => string;
 

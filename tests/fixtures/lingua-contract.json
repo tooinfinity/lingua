@@ -11,7 +11,14 @@
         "deep": "قيمة عميقة"
       }
     },
-    "auth.login": "تسجيل الدخول"
+    "auth.login": "تسجيل الدخول",
+    "values": {
+      "quantity": 2,
+      "enabled": true,
+      "nullable": null,
+      "items": ["first", "second"],
+      "nestedItems": [{"label": "first"}]
+    }
   },
   "direction": "rtl",
   "isRtl": true,

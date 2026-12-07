@@ -55,12 +55,20 @@ const makeLingua = (overrides: Partial<LinguaProps> = {}): LinguaProps => ({
 const linguaPageProps = (lingua?: LinguaProps): Record<string, unknown> =>
   lingua === undefined ? {} : { lingua };
 
-const isTranslationTree = (value: unknown): boolean =>
-  typeof value === 'string' ||
-  (typeof value === 'object' &&
-    value !== null &&
-    !Array.isArray(value) &&
-    Object.values(value).every(isTranslationTree));
+const isTranslationTree = (value: unknown): boolean => {
+  if (value === null || ['string', 'number', 'boolean'].includes(typeof value)) {
+    return true;
+  }
+
+  if (Array.isArray(value)) {
+    return value.every(isTranslationTree);
+  }
+
+  return (
+    typeof value === 'object' &&
+    Object.values(value).every(isTranslationTree)
+  );
+};
 
 describe('applyReplacements (literal-safe placeholder interpolation)', () => {
   it('replaces Laravel lowercase, ucfirst, and uppercase placeholder forms', () => {
@@ -210,10 +218,13 @@ describe('useTranslations', () => {
     expect(result.current.isRtl).toBe(true);
     expect(result.current.localeSwitchEndpoint).toBe('/locale');
     expect(result.current.translations).toEqual(linguaContractFixture.translations);
+    expect(isTranslationTree(result.current.translations)).toBe(true);
     expect(result.current.__('messages.welcome')).toBe('مرحباً');
     expect(result.current.__('messages.greeting', { name: 'ليلى' })).toBe('مرحباً ليلى');
     expect(result.current.__('nested.group.deep')).toBe('قيمة عميقة');
     expect(result.current.__('auth.login')).toBe('تسجيل الدخول');
+    expect(result.current.__('values.quantity')).toBe('values.quantity');
+    expect(result.current.__('values.items')).toBe('values.items');
   });
 
   beforeEach(() => {
@@ -314,21 +325,35 @@ describe('useTranslations', () => {
       expect(result.current.__('pages.missing')).toBe('pages.missing');
     });
 
-    it('returns the key when the resolved value is not a string', () => {
-      // Inertia page props arrive as `unknown`, so a non-conforming leaf can
-      // reach the hook at the boundary even though the type contract forbids
-      // it. The hook stays defensive and falls back to the key.
+    it('returns the key for supported non-string terminal values', () => {
       const { result } = renderHookWith(
         linguaPageProps(
           makeLingua({
             translations: {
-              messages: { welcome: 'Welcome' },
-              objects: { config: { enabled: true } } as unknown as TranslationValue,
+              values: {
+                number: 42,
+                boolean: false,
+                nullable: null,
+                list: ['first', 'second'],
+                object: { enabled: true },
+              },
             },
           })
         )
       );
-      expect(result.current.__('objects.config')).toBe('objects.config');
+
+      expect(result.current.__('values.number')).toBe('values.number');
+      expect(result.current.__('values.boolean')).toBe('values.boolean');
+      expect(result.current.__('values.nullable')).toBe('values.nullable');
+      expect(result.current.__('values.list')).toBe('values.list');
+      expect(result.current.__('values.object')).toBe('values.object');
+      expect(result.current.translations.values).toEqual({
+        number: 42,
+        boolean: false,
+        nullable: null,
+        list: ['first', 'second'],
+        object: { enabled: true },
+      });
     });
   });
 

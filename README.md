@@ -132,7 +132,7 @@ function MyComponent() {
 2. **Dot-notation nested traversal** — otherwise the key is split on `.` and traversed as a nested path (for example `messages.welcome` resolves `translations.messages.welcome`).
 3. **Fallback** — when there is no exact match and no nested path, or the resolved value is not a string, the key itself is returned.
 
-When both a literal dotted key and a nested path could match, the exact flat key wins.
+When both a literal dotted key and a nested path could match, the exact flat key wins. The payload can contain JSON-compatible maps, lists, and scalar values, but `__()` intentionally returns strings only: it does not coerce numbers, booleans, `null`, lists, or maps. Read `translations` directly when an application needs those values.
 
 ### Namespaces and translation groups
 
@@ -268,10 +268,16 @@ import type {
 
 ### Translation payload types
 
-`TranslationValue` models the recursive tree the PHP Lingua package emits — leaves are strings (which may contain `:placeholder` syntax) and internal nodes are objects grouping related messages:
+`TranslationValue` models the recursive JSON-compatible tree the PHP Lingua package emits. Values may be strings (including `:placeholder` syntax), numbers, booleans, `null`, lists, or maps grouping related messages:
 
 ```ts
-type TranslationValue = string | Record<string, TranslationValue>;
+type TranslationValue =
+  | string
+  | number
+  | boolean
+  | null
+  | TranslationValue[]
+  | Record<string, TranslationValue>;
 ```
 
 `LinguaProps` is the shared Inertia payload:
@@ -336,7 +342,7 @@ Access nested values at runtime via `useTranslations().__('messages.greeting')` 
 ```tsx
 const node = lingua.translations.messages;
 let leaf: string | undefined;
-if (typeof node === 'object' && node !== null) {
+if (typeof node === 'object' && node !== null && !Array.isArray(node)) {
   const candidate = node.welcome;
   if (typeof candidate === 'string') {
     leaf = candidate;
@@ -346,7 +352,7 @@ if (typeof node === 'object' && node !== null) {
 
 ### What TypeScript does and does not guarantee
 
-- The type contract models translation values as strings only. Non-string leaves (booleans, numbers, `null`) are rejected at compile time.
+- `TranslationValue` models JSON-compatible payload values, but `__()` returns a string only. If its resolved terminal value is not a string, it returns the key unchanged; use `translations` directly to inspect numbers, booleans, `null`, lists, or maps.
 - TypeScript **cannot** verify that a particular key exists in the translations object, because translations are loaded at runtime from the Laravel payload. `__('messages.welcome')` type-checks even if `messages.welcome` is missing from the backend payload; at runtime the key itself is returned as the fallback.
 - Do not rely on the type system for compile-time key validation. Treat keys as runtime strings.
 
@@ -502,7 +508,7 @@ Reads the `lingua` payload from Inertia page props and returns:
 |--------|------|-------------|
 | `LinguaProps` | interface | Shared Inertia payload shape |
 | `LinguaPageProps` | interface | Inertia page-props wrapper (`{ lingua, ... }`) |
-| `TranslationValue` | type | `string \| Record<string, TranslationValue>` |
+| `TranslationValue` | type | Recursive JSON-compatible value: string, number, boolean, `null`, list, or map |
 | `TranslateFunction` | type | `(key, replacements?) => string` |
 | `UseTranslationsReturn` | interface | Return type of `useTranslations()` |
 

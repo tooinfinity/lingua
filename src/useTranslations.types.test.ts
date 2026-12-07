@@ -25,26 +25,30 @@ describe('TranslationValue (recursive translation-message type)', () => {
     >();
   });
 
-  it('models nested translation objects', () => {
+  it('models nested maps and JSON-compatible scalar and list values', () => {
     const translations: LinguaProps['translations'] = {
       messages: { welcome: 'Welcome', greeting: 'Hello :name' },
       nested: { group: { deep: 'deep value' } },
+      values: {
+        quantity: 2,
+        enabled: true,
+        nullable: null,
+        items: ['first', 'second', { label: 'third' }],
+      },
     };
     expectTypeOf(translations).toMatchTypeOf<Record<string, TranslationValue>>();
   });
 
-  it('accepts string leaves', () => {
-    const leaf: TranslationValue = 'Welcome';
-    expectTypeOf(leaf).toMatchTypeOf<TranslationValue>();
-  });
+  it('accepts JSON-compatible scalar leaves', () => {
+    const stringLeaf: TranslationValue = 'Welcome';
+    const numberLeaf: TranslationValue = 42;
+    const booleanLeaf: TranslationValue = true;
+    const nullLeaf: TranslationValue = null;
 
-  it('rejects non-string leaves at compile time (PHP contract: strings only)', () => {
-    // @ts-expect-error - boolean leaves are not part of the PHP contract
-    const invalidBoolean: TranslationValue = true;
-    // @ts-expect-error - number leaves are not part of the PHP contract
-    const invalidNumber: TranslationValue = 42;
-    // @ts-expect-error - null leaves are not part of the PHP contract
-    const invalidNull: TranslationValue = null;
+    expectTypeOf(stringLeaf).toMatchTypeOf<TranslationValue>();
+    expectTypeOf(numberLeaf).toMatchTypeOf<TranslationValue>();
+    expectTypeOf(booleanLeaf).toMatchTypeOf<TranslationValue>();
+    expectTypeOf(nullLeaf).toMatchTypeOf<TranslationValue>();
   });
 
   it('exposes the recursive type on LinguaProps.translations', () => {
@@ -63,7 +67,7 @@ describe('TranslationValue (recursive translation-message type)', () => {
     };
     const node = lingua.translations.messages;
     let leaf: string | undefined;
-    if (typeof node === 'object' && node !== null) {
+    if (typeof node === 'object' && node !== null && !Array.isArray(node)) {
       const candidate = node.welcome;
       if (typeof candidate === 'string') {
         leaf = candidate;

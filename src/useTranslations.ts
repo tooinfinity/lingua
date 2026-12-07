@@ -143,7 +143,7 @@ export function useTranslations(): UseTranslationsReturn {
    *   own-properties of the translations object
    * - Dot notation for nested keys (e.g., 'messages.welcome')
    * - Laravel-style :placeholder replacements
-   * - Returns the key if translation is not found
+   * - Returns the key if the translation is missing or resolves to a non-string value
    *
    * Precedence: when both a literal dotted key and a nested path could match,
    * the exact (flat) key match wins. Nested-path traversal is only used as a
