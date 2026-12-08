@@ -34,3 +34,41 @@ it('loads JSON maps and applies JSON fallback behavior directly', function (): v
         'steps' => ['premier', 'second'],
     ]);
 });
+
+it('treats explicit empty JSON objects as overrides without changing list behavior', function (): void {
+    config([
+        'lingua.locales' => ['en', 'fr'],
+        'lingua.default' => 'en',
+    ]);
+
+    File::ensureDirectoryExists(lang_path());
+    File::put(lang_path('en.json'), <<<'JSON'
+{"section":{"fallback":"Default"},"items":["one","two"],"fallback":"Default value"}
+JSON);
+    File::put(lang_path('fr.json'), <<<'JSON'
+{"section":{},"items":[]}
+JSON);
+
+    $driver = new JsonTranslationDriver($this->app);
+
+    expect($driver->translationsForLocale('fr', 'en'))->toBe([
+        'section' => [],
+        'items' => ['one', 'two'],
+        'fallback' => 'Default value',
+    ]);
+});
+
+it('treats an explicitly empty JSON translation map as an override', function (): void {
+    config([
+        'lingua.locales' => ['en', 'fr'],
+        'lingua.default' => 'en',
+    ]);
+
+    File::ensureDirectoryExists(lang_path());
+    File::put(lang_path('en.json'), '{"fallback":"Default value"}');
+    File::put(lang_path('fr.json'), '{}');
+
+    $driver = new JsonTranslationDriver($this->app);
+
+    expect($driver->translationsForLocale('fr', 'en'))->toBe([]);
+});

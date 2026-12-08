@@ -41,8 +41,16 @@ final readonly class PhpTranslationDriver
         $translations = [];
 
         foreach ($groups as $group) {
-            $groupTranslations = $this->translationGroup($group, $locale, $defaultLocale);
-            if ($groupTranslations !== []) {
+            $this->validateTranslationGroup($group);
+
+            $groupTranslations = $this->applyFallbackForGroup(
+                $group,
+                $this->loadTranslationGroup($locale, $group),
+                $locale,
+                $defaultLocale,
+            );
+
+            if ($groupTranslations !== null) {
                 $translations[$group] = $groupTranslations;
             }
         }
@@ -61,7 +69,7 @@ final readonly class PhpTranslationDriver
 
         $translations = $this->loadTranslationGroup($locale, $group);
 
-        return $this->applyFallbackForGroup($group, $translations, $locale, $defaultLocale);
+        return $this->applyFallbackForGroup($group, $translations, $locale, $defaultLocale) ?? [];
     }
 
     /**
@@ -168,7 +176,7 @@ final readonly class PhpTranslationDriver
      * @param  array<string, mixed>  $translations
      * @return array<string, mixed>
      */
-    private function applyFallbackForGroup(string $group, array $translations, string $locale, string $defaultLocale): array
+    private function applyFallbackForGroup(string $group, ?array $translations, string $locale, string $defaultLocale): ?array
     {
         if ($defaultLocale === $locale) {
             return $translations;
@@ -176,8 +184,12 @@ final readonly class PhpTranslationDriver
 
         $fallbackTranslations = $this->loadTranslationGroup($defaultLocale, $group);
 
-        if ($fallbackTranslations === []) {
-            return $translations;
+        if ($fallbackTranslations === null || $fallbackTranslations === []) {
+            return $translations ?? $fallbackTranslations;
+        }
+
+        if ($translations === null) {
+            return $fallbackTranslations;
         }
 
         /** @var array<string, mixed> $merged */
@@ -198,6 +210,10 @@ final readonly class PhpTranslationDriver
         if (($fallbackValues !== [] && array_is_list($fallbackValues))
             || ($currentValues !== [] && array_is_list($currentValues))) {
             return $currentValues;
+        }
+
+        if ($currentValues === [] && $fallbackValues !== []) {
+            return [];
         }
 
         foreach ($currentValues as $key => $currentValue) {
@@ -258,9 +274,9 @@ final readonly class PhpTranslationDriver
     }
 
     /**
-     * @return array<string, mixed>
+     * @return array<string, mixed>|null
      */
-    private function loadTranslationGroup(string $locale, string $group): array
+    private function loadTranslationGroup(string $locale, string $group): ?array
     {
         $translationDirectory = $this->app->langPath($locale);
         $path = $translationDirectory.'/'.$group.'.php';
@@ -270,18 +286,18 @@ final readonly class PhpTranslationDriver
 
         // Only load files that resolve inside their locale directory.
         if ($resolvedPath === false || $resolvedDirectory === false) {
-            return [];
+            return null;
         }
 
         if ($resolvedPath !== $resolvedDirectory
             && ! str_starts_with($resolvedPath, $resolvedDirectory.DIRECTORY_SEPARATOR)) {
-            return [];
+            return null;
         }
 
         $content = require $path;
 
         if (! is_array($content)) {
-            return [];
+            return null;
         }
 
         /** @var array<string, mixed> $content */

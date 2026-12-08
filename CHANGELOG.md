@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 ### Changed
 
+- **Explicit empty-map fallback behavior** - Empty PHP maps/groups and JSON objects now override the corresponding default-locale maps; missing keys still fall back and existing list behavior is unchanged (#95).
 - **Translation payload value contract** - Documented and tested nested JSON-compatible maps, lists, and scalar leaves across PHP translation sources and the Inertia payload (#94; coordinated with `@tooinfinity/lingua-react`).
 - **Removed redundant locale resolution work** - `getLocale()` no longer performs a discarded config lookup, and `validateLocale()` compares against the already-normalized supported locale list (#66).
 - **Clarified translation source compatibility** - Documented that PHP and JSON payloads read only application `lang` files, not Laravel's framework, additional-path, or package-namespace sources; added the `lang:publish` workaround and regression coverage for framework translations (#64).

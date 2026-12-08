@@ -203,9 +203,10 @@ the default locale.
 
 `Lingua::translationGroup()` and `Lingua::translations()` recursively merge
 keyed maps, so current-locale values take precedence and missing keys come from
-the default locale. List-valued entries are replaced as a whole rather than
-merged by numeric index; an explicit current-locale empty list also replaces the
-fallback list:
+the default locale. An explicit empty PHP array at a map position clears that
+fallback map; an empty group file therefore suppresses that group's default
+translations. List-valued entries are replaced as a whole rather than merged by
+numeric index, and an empty current-locale list replaces the fallback list:
 
 ```php
 // lang/en/auth.php
@@ -232,7 +233,10 @@ $lingua->translationGroup('menu');
 
 `Lingua::translations()` loads `lang/{locale}.json` (nested JSON objects are
 returned as associative arrays) and recursively merges the default locale's
-file using `array_replace_recursive`, so current-locale values take precedence:
+file, so current-locale values take precedence. An explicit empty JSON object
+(`{}`) clears the corresponding fallback map, including at the top level. JSON
+arrays retain their existing recursive, index-based merge behavior, so a shorter
+or empty current-locale array does not remove trailing fallback items.
 
 ```php
 // lang/en.json
