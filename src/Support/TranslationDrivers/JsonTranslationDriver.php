@@ -56,7 +56,6 @@ final readonly class JsonTranslationDriver
      * A missing file yields an empty translation set, while a malformed file
      * is reported explicitly so configuration or syntax errors are not hidden.
      *
-     *
      * @throws FileNotFoundException
      * @throws MalformedTranslationFileException
      */
@@ -91,15 +90,14 @@ final readonly class JsonTranslationDriver
     /**
      * Recursively merge translation maps while preserving empty JSON objects as
      * explicit overrides and retaining array_replace_recursive list behavior.
+     *
+     * @param  array<array-key, mixed>|stdClass  $fallbackValues
+     * @param  array<array-key, mixed>|stdClass  $currentValues
+     * @return array<array-key, mixed>|stdClass
      */
-    private function mergeFallbackValues(mixed $fallbackValues, mixed $currentValues): mixed
+    private function mergeFallbackValues(array|stdClass $fallbackValues, array|stdClass $currentValues): array|stdClass
     {
         if ($currentValues instanceof stdClass && get_object_vars($currentValues) === []) {
-            return $currentValues;
-        }
-
-        if ((! is_array($fallbackValues) && ! $fallbackValues instanceof stdClass)
-            || (! is_array($currentValues) && ! $currentValues instanceof stdClass)) {
             return $currentValues;
         }
 

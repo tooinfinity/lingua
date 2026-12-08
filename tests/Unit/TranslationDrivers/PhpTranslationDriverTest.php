@@ -39,6 +39,22 @@ PHP);
     ]);
 });
 
+it('uses the fallback group when the current-locale group is missing', function (): void {
+    config([
+        'lingua.locales' => ['en', 'fr'],
+        'lingua.default' => 'en',
+    ]);
+
+    File::ensureDirectoryExists(lang_path('en'));
+    File::put(lang_path('en').'/fallback.php', "<?php return ['key' => 'Default'];");
+
+    $driver = new PhpTranslationDriver($this->app);
+
+    expect($driver->translationGroup('fallback', 'fr', 'en'))->toBe([
+        'key' => 'Default',
+    ]);
+});
+
 it('treats explicit empty PHP maps as overrides while preserving list behavior', function (): void {
     config([
         'lingua.locales' => ['en', 'fr'],
