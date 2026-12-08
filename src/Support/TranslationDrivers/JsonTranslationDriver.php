@@ -31,19 +31,23 @@ final readonly class JsonTranslationDriver
         $translations = $this->loadTranslationsForLocale($locale);
 
         if ($defaultLocale === $locale) {
-            return $translations;
+            return $translations instanceof stdClass ? $this->convertJsonObjectToArray($translations) : [];
         }
 
         $fallbackTranslations = $this->loadTranslationsForLocale($defaultLocale);
 
-        if ($fallbackTranslations === []) {
-            return $translations;
+        if (! $fallbackTranslations instanceof stdClass) {
+            return $translations instanceof stdClass ? $this->convertJsonObjectToArray($translations) : [];
         }
 
-        /** @var array<string, mixed> $merged */
-        $merged = array_replace_recursive($fallbackTranslations, $translations);
+        if (! $translations instanceof stdClass) {
+            return $this->convertJsonObjectToArray($fallbackTranslations);
+        }
 
-        return $merged;
+        /** @var stdClass $merged */
+        $merged = $this->mergeFallbackValues($fallbackTranslations, $translations);
+
+        return $this->convertJsonObjectToArray($merged);
     }
 
     /**
@@ -52,17 +56,15 @@ final readonly class JsonTranslationDriver
      * A missing file yields an empty translation set, while a malformed file
      * is reported explicitly so configuration or syntax errors are not hidden.
      *
-     * @return array<string, mixed>
-     *
      * @throws FileNotFoundException
      * @throws MalformedTranslationFileException
      */
-    private function loadTranslationsForLocale(string $locale): array
+    private function loadTranslationsForLocale(string $locale): ?stdClass
     {
         $path = $this->app->langPath($locale.'.json');
 
         if (! File::exists($path)) {
-            return [];
+            return null;
         }
 
         $content = File::get($path);
@@ -82,7 +84,51 @@ final readonly class JsonTranslationDriver
             );
         }
 
-        return $this->convertJsonObjectToArray($decoded);
+        return $decoded;
+    }
+
+    /**
+     * Recursively merge translation maps while preserving empty JSON objects as
+     * explicit overrides and retaining array_replace_recursive list behavior.
+     *
+     * @param  array<array-key, mixed>|stdClass  $fallbackValues
+     * @param  array<array-key, mixed>|stdClass  $currentValues
+     * @return array<array-key, mixed>|stdClass
+     */
+    private function mergeFallbackValues(array|stdClass $fallbackValues, array|stdClass $currentValues): array|stdClass
+    {
+        if ($currentValues instanceof stdClass && get_object_vars($currentValues) === []) {
+            return $currentValues;
+        }
+
+        $fallbackProperties = $fallbackValues instanceof stdClass ? (array) $fallbackValues : $fallbackValues;
+        $currentProperties = $currentValues instanceof stdClass ? (array) $currentValues : $currentValues;
+        $merged = $fallbackProperties;
+
+        foreach ($currentProperties as $key => $currentValue) {
+            if (! array_key_exists($key, $fallbackProperties)) {
+                $merged[$key] = $currentValue;
+
+                continue;
+            }
+
+            $fallbackValue = $fallbackProperties[$key];
+
+            if ((is_array($fallbackValue) || $fallbackValue instanceof stdClass)
+                && (is_array($currentValue) || $currentValue instanceof stdClass)) {
+                $merged[$key] = $this->mergeFallbackValues($fallbackValue, $currentValue);
+
+                continue;
+            }
+
+            $merged[$key] = $currentValue;
+        }
+
+        if ($fallbackValues instanceof stdClass && $currentValues instanceof stdClass) {
+            return (object) $merged;
+        }
+
+        return $merged;
     }
 
     /**

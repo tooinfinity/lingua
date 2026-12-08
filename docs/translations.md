@@ -189,15 +189,19 @@ When the current locale matches the default locale, no fallback merge occurs.
 
 Fallback is applied per group by recursively merging keyed maps. Missing keys
 from the default locale are preserved while current-locale values take
-precedence. List-valued entries are replaced as a whole, not merged by numeric
-index; this applies to nested lists too. An explicit empty list in the current
-locale replaces the fallback list.
+precedence. An explicit empty PHP array at a keyed-map position clears that
+fallback map; an empty group file clears the group. List-valued entries are
+replaced as a whole, not merged by numeric index; this applies to nested lists
+too, and an explicit empty list replaces the fallback list.
 
 ### JSON driver fallback
 
-Fallback is applied recursively using `array_replace_recursive`, so
-current-locale values take precedence and missing nested keys come from the
-default locale.
+Fallback is applied recursively, so current-locale values take precedence and
+missing nested keys come from the default locale. An explicit empty JSON object
+(`{}`) clears the corresponding fallback map, including when it is the entire
+current-locale file. JSON arrays retain their existing recursive, index-based
+merge behavior, so shorter or empty arrays do not remove trailing fallback
+items.
 
 ## Available groups
 
