@@ -55,6 +55,7 @@ unless an explicit locale is supplied:
 | `translations` | recursive JSON-compatible values | Translation groups keyed by group name (PHP driver) or a translation map (JSON driver); nested maps, lists, and scalar leaves are preserved |
 | `direction` | `'ltr' \| 'rtl'` | Text direction for the current locale |
 | `isRtl` | `boolean` | Whether the current locale is right-to-left |
+| `localeSwitchEndpoint` | `string` (optional) | Registered locale-switch route URL, including any configured prefix; included when the route exists |
 
 The `translations` shape depends on the configured `translation_driver`:
 
@@ -114,8 +115,10 @@ unless `config('lingua.routes.enabled')` is `false`. The route validates the
 requested locale against the supported locales, persists it to the session (and
 cookie when `persist_on_set` is enabled), and redirects back.
 
-With the default empty prefix, the endpoint is `POST /locale`. Configure a
-prefix in `config/lingua.php`:
+With the default empty prefix, the endpoint is `POST /locale`. The payload
+includes the registered route URL as `localeSwitchEndpoint`, so it reflects any
+configured prefix. If the route is disabled or otherwise unavailable, this
+optional field is omitted. Configure a prefix in `config/lingua.php`:
 
 ```php
 'routes' => [
@@ -130,10 +133,10 @@ import { router } from '@inertiajs/react';
 import { useTranslations } from '@tooinfinity/lingua-react';
 
 function LocaleSwitcher() {
-    const { locale, locales } = useTranslations();
+    const { locale, locales, localeSwitchEndpoint } = useTranslations();
 
     const switchLocale = (newLocale: string) => {
-        router.post('/locale', { locale: newLocale });
+        router.post(localeSwitchEndpoint, { locale: newLocale });
     };
 
     return (
@@ -152,8 +155,8 @@ function LocaleSwitcher() {
 }
 ```
 
-The route URL must respect any configured `routes.prefix` (for example
-`/api/locale`). The route name is always `lingua.locale.update`.
+The route name is always `lingua.locale.update`. The React adapter falls back
+to `/locale` for older payloads that do not include `localeSwitchEndpoint`.
 
 ## Middleware groups and lazy loading
 
