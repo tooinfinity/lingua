@@ -125,10 +125,11 @@ changing the PHP package.
 
 ## Locale Switching
 
-The package registers `POST /locale` (name `lingua.locale.update`) which
-validates the locale against the supported locales, persists it, and redirects
-back. The prefix and middleware are configurable via
-`config('lingua.routes.prefix')` and `config('lingua.routes.middleware')`.
+The package registers a locale-switch `POST` route (named
+`lingua.locale.update`) which validates the locale against the supported
+locales, persists it, and redirects back. Its default path is `/locale`; the
+path follows `config('lingua.routes.prefix')` when a prefix is configured. The
+middleware is configurable via `config('lingua.routes.middleware')`.
 
 A React example (adapter-side):
 
@@ -137,10 +138,10 @@ import { router } from '@inertiajs/react';
 import { useTranslations } from '@tooinfinity/lingua-react';
 
 function LocaleSwitcher() {
-    const { locale, locales } = useTranslations();
+    const { locale, locales, localeSwitchEndpoint } = useTranslations();
 
     const switchLocale = (newLocale: string) => {
-        router.post('/locale', { locale: newLocale });
+        router.post(localeSwitchEndpoint, { locale: newLocale });
     };
 
     return (
@@ -158,6 +159,12 @@ function LocaleSwitcher() {
     );
 }
 ```
+
+The shared payload provides `localeSwitchEndpoint` from the registered route,
+so the example follows a configured route prefix (for example, `/admin/locale`).
+The field is included when the locale-switch route is registered; the React
+adapter falls back to `/locale` when consuming older payloads that do not include
+it.
 
 ## Translation Groups (Optional)
 
