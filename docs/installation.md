@@ -2,7 +2,8 @@
 
 This guide covers installing and configuring the Laravel Lingua package.
 Framework-specific setup (for example, the React adapter) is covered in the
-[Inertia integration guide](./inertia.md) and the adapter's own documentation.
+[Inertia integration guide](./inertia.md) and the
+[React package README](../packages/lingua-react/README.md).
 
 ## Supported versions
 

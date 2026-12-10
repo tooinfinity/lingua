@@ -2,7 +2,7 @@
 
 ## Package boundaries
 
-Lingua is a reusable Composer package, not a standalone Laravel application. It provides PHP-side locale resolution and translation loading, composes a frontend-neutral translation payload, and shares that payload through Inertia middleware. `@tooinfinity/lingua-react` is a separate React integration; do not add React-specific behavior or dependencies to this PHP package.
+Lingua is a reusable Composer package, not a standalone Laravel application. It provides PHP-side locale resolution and translation loading, composes a frontend-neutral translation payload, and shares that payload through Inertia middleware. `@tooinfinity/lingua-react` is a separate, independently published React integration that lives in `packages/lingua-react/`; do not add React-specific behavior or dependencies to this PHP package.
 
 Preserve the existing public API and package boundaries. Avoid application-specific assumptions, unrelated refactoring, and runtime behavior changes outside the requested scope.
 
@@ -11,7 +11,7 @@ Preserve the existing public API and package boundaries. Avoid application-speci
 - Support PHP 8.4+, Laravel 12 and 13, and Inertia Laravel 2 and 3.
 - Confirm installed dependency versions before relying on version-specific APIs; the lock file represents this checkout, not every supported compatibility combination.
 - Avoid unnecessary compatibility-breaking changes. Preserve backward compatibility unless a breaking change is explicitly requested.
-- Do not introduce dependencies without clear justification. Keep `laravel/boost` in `require-dev`; do not add Laravel or Boost dependencies to `lingua-react`.
+- Do not introduce dependencies without clear justification. Keep `laravel/boost` in `require-dev`; do not add Laravel or Boost dependencies to `packages/lingua-react`.
 
 ## Development conventions
 
@@ -25,7 +25,7 @@ Follow the existing Pint, PHPStan, and Rector configuration. Run focused checks 
 
 ## React payload contract
 
-The canonical shared payload fixture is `tests/Fixtures/lingua-contract.json`. Keep the PHP payload and `@tooinfinity/lingua-react` consumer aligned; do not independently change their contract implementations. Any shared-contract behavior change must be verified against both packages. Do not modify `lingua-react` as part of PHP-only work.
+The canonical shared payload fixture is `tests/Fixtures/lingua-contract.json`. Keep the PHP payload and `@tooinfinity/lingua-react` consumer aligned; do not independently change their contract implementations. Any shared-contract behavior change must be verified against both packages. Do not modify `packages/lingua-react` as part of PHP-only work.
 
 ## Laravel Boost
 

@@ -3,8 +3,38 @@ name: Tests
 on:
   push:
     branches: [main]
+    paths:
+      - 'src/**'
+      - 'config/**'
+      - 'routes/**'
+      - 'resources/**'
+      - 'tests/**'
+      - 'composer.json'
+      - 'composer.lock'
+      - 'phpunit.xml'
+      - 'phpunit.xml.dist'
+      - 'pint.json'
+      - 'phpstan.neon.dist'
+      - 'rector.php'
+      - 'peck.json'
+      - '.github/workflows/tests.yml'
   pull_request:
     branches: [main]
+    paths:
+      - 'src/**'
+      - 'config/**'
+      - 'routes/**'
+      - 'resources/**'
+      - 'tests/**'
+      - 'composer.json'
+      - 'composer.lock'
+      - 'phpunit.xml'
+      - 'phpunit.xml.dist'
+      - 'pint.json'
+      - 'phpstan.neon.dist'
+      - 'rector.php'
+      - 'peck.json'
+      - '.github/workflows/tests.yml'
 
 permissions:
   contents: read

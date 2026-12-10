@@ -77,7 +77,7 @@ Consumers do not need to construct this object; the Laravel core package populat
 
 The supported integration contract is the `lingua` Inertia payload documented above. This adapter supports Laravel Lingua releases whose payload contains `locale`, `locales`, `translations`, `direction`, and `isRtl` with the documented value shapes. Newer Laravel Lingua releases also provide `localeSwitchEndpoint`; older payloads remain supported and the hook falls back to `/locale`. The packages are versioned independently; there is no one-to-one PHP and npm version pairing, so check the payload contract rather than comparing version numbers.
 
-The canonical payload fixture is maintained by the [Laravel Lingua repository](https://github.com/tooinfinity/lingua/blob/main/tests/Fixtures/lingua-contract.json). Both repositories test against it, and the adapter CI verifies its local test fixture matches the PHP-owned source. A backward-compatible payload extension requires an intentional adapter/type update and fixture review; renaming or removing fields or changing their value types is a breaking integration change and must be coordinated across repositories with migration guidance. If a future contract needs runtime version negotiation, add an explicit payload version through a coordinated change rather than inferring it from package versions.
+The canonical payload fixture is maintained by the [Laravel Lingua package](https://github.com/tooinfinity/lingua/blob/main/tests/Fixtures/lingua-contract.json). Both packages live in one repository and both test against it, and the adapter CI verifies its local test fixture matches the PHP-owned source. A backward-compatible payload extension requires an intentional adapter/type update and fixture review; renaming or removing fields or changing their value types is a breaking integration change and must be coordinated across repositories with migration guidance. If a future contract needs runtime version negotiation, add an explicit payload version through a coordinated change rather than inferring it from package versions.
 
 ---
 
@@ -520,7 +520,13 @@ MIT License. See [LICENSE.md](LICENSE.md).
 
 ## Continuous integration
 
-CI runs on every push to `main` and on every pull request targeting `main`. It is the pull-request gate for the `@tooinfinity/lingua-react` package. Releases and manual publish dry runs use the separate `Publish to npm` workflow.
+The adapter is developed in `packages/lingua-react/` of the
+[Laravel Lingua repository](https://github.com/tooinfinity/lingua). CI runs from
+the repository root in `.github/workflows/lingua-react.yml` on every push to
+`main` and on every pull request targeting `main` that changes the package. It
+is the pull-request gate for the `@tooinfinity/lingua-react` package. Releases and
+manual publish dry runs use the separate `Publish lingua-react to npm` workflow,
+triggered by a `lingua-react-v<version>` tag.
 
 ### CI checks
 
@@ -536,7 +542,7 @@ The package declares a minimum Node.js version of `>=20.0.0`. CI exercises Node 
 
 ### Release workflow
 
-Before publishing or packing a manual dry run, the `Publish to npm` workflow installs dependencies, runs `npm run typecheck`, `npm run test`, and `npm run build`. A manual dispatch with `dry_run: true` then runs `npm pack --dry-run` without publishing. The npm latest-version check runs only after a real publish (release event or manual non-dry-run dispatch).
+Before publishing or packing a manual dry run, the `Publish lingua-react to npm` workflow installs dependencies, runs `npm run typecheck`, `npm run test`, and `npm run build`. A manual dispatch with `dry_run: true` then runs `npm pack --dry-run` without publishing. The npm latest-version check runs only after a real publish (release event or manual non-dry-run dispatch).
 
 ### Required status checks before merging
 

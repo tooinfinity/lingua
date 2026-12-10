@@ -1,4 +1,4 @@
-name: Publish to npm
+name: Publish lingua-react to npm
 
 on:
   release:
@@ -18,11 +18,19 @@ jobs:
   publish:
     name: Publish
     runs-on: ubuntu-latest
-    
+    # Release tags are namespaced per package in this monorepo. Only a
+    # `lingua-react-v<version>` tag publishes the npm package, so a Laravel
+    # release (plain `v<version>` tag) never publishes the adapter.
+    if: github.event_name != 'release' || startsWith(github.ref_name, 'lingua-react-v')
+
     permissions:
       contents: read
       id-token: write
-    
+
+    defaults:
+      run:
+        working-directory: packages/lingua-react
+
     steps:
       - name: Checkout code
         uses: actions/checkout@900f2210b1d28bbbd0bd22d17926b9e224e8f231 #v6
@@ -32,6 +40,7 @@ jobs:
         with:
           node-version: 20
           cache: 'npm'
+          cache-dependency-path: packages/lingua-react/package-lock.json
           registry-url: 'https://registry.npmjs.org'
 
       - name: Verify package and release versions
@@ -46,9 +55,10 @@ jobs:
           fi
 
           if [ "$GITHUB_EVENT_NAME" = "release" ]; then
-            RELEASE_VERSION="${GITHUB_REF_NAME#v}"
+            # Release tags for this package are named `lingua-react-v<version>`.
+            RELEASE_VERSION="${GITHUB_REF_NAME#lingua-react-v}"
             if [ "$PACKAGE_VERSION" != "$RELEASE_VERSION" ]; then
-              echo "::error::Release tag v$RELEASE_VERSION does not match package.json version $PACKAGE_VERSION"
+              echo "::error::Release tag $GITHUB_REF_NAME does not match package.json version $PACKAGE_VERSION"
               exit 1
             fi
           fi
@@ -84,6 +94,9 @@ jobs:
     # Verify the npm dist-tag only after a real publish, never after a dry run.
     if: |
       github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.dry_run != true)
+    defaults:
+      run:
+        working-directory: packages/lingua-react
     steps:
       - name: Checkout code
         uses: actions/checkout@900f2210b1d28bbbd0bd22d17926b9e224e8f231 # v6
@@ -93,6 +106,7 @@ jobs:
         with:
           node-version: 20
           cache: 'npm'
+          cache-dependency-path: packages/lingua-react/package-lock.json
 
       - name: Compare released version to npm latest dist-tag
         run: |

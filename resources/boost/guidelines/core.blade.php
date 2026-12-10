@@ -42,7 +42,7 @@ The `lingua` middleware is aliased and automatically appended to the configured 
 
 ## Frontend integration
 
-The React adapter is the separate `@tooinfinity/lingua-react` package. Install it explicitly with `php artisan lingua:install --adapter=react` when using the supported React/Inertia adapter. It consumes the PHP package's shared `lingua` page prop; do not duplicate or reshape the payload contract in application code. See the installed package's `vendor/tooinfinity/lingua/docs/inertia.md` and the [React adapter documentation](https://github.com/tooinfinity/lingua-react#readme).
+The React adapter is the separate `@tooinfinity/lingua-react` package, maintained in `packages/lingua-react` of the Lingua repository. Install it explicitly with `php artisan lingua:install --adapter=react` when using the supported React/Inertia adapter. It consumes the PHP package's shared `lingua` page prop; do not duplicate or reshape the payload contract in application code. See the installed package's `vendor/tooinfinity/lingua/docs/inertia.md` and the [React adapter documentation](https://github.com/tooinfinity/lingua/tree/main/packages/lingua-react#readme).
 
 ## Authoritative references
 

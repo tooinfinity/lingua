@@ -23,6 +23,34 @@ Clone your fork, then install the dev dependencies:
 ```bash
 composer install
 ```
+
+## Repository layout
+
+The repository contains two packages. They build, test, and release
+independently, so only install and run what your change needs.
+
+| Package | Path | Toolchain |
+|---------|------|-----------|
+| `tooinfinity/lingua` (Laravel) | repository root | Composer, Pest, Testbench |
+| `@tooinfinity/lingua-react` (npm) | `packages/lingua-react/` | npm, TypeScript, Vite, Vitest |
+
+Open pull requests against `main` and change only the package your change
+affects. Do not change the shared payload contract in one package without the
+other; both packages are checked against `tests/Fixtures/lingua-contract.json`.
+
+## React package
+
+Work in the package directory:
+
+```bash
+cd packages/lingua-react
+npm ci
+npm run typecheck
+npm run test
+npm run build
+```
+
+Do not commit `packages/lingua-react/dist/` or `node_modules/`; both are ignored.
 ## Quality gates
 
 The same checks run locally and in CI. They are defined as Composer scripts in `composer.json` and executed by the `test` script:
@@ -48,3 +76,10 @@ composer test:unit
 composer test:types
 composer test:refactor
 ```
+
+## Continuous integration
+
+The Laravel checks run in `.github/workflows/tests.yml` for changes to the root
+package, and the React checks run in `.github/workflows/lingua-react.yml` for
+changes under `packages/lingua-react/`. See [docs/CI.md](docs/CI.md) for the
+paths and jobs of each workflow.
