@@ -1,0 +1,132 @@
+name: CI
+
+# GitHub branch protection cannot require different status checks per set of
+# changed files, and a required check that never starts blocks the merge. This
+# workflow therefore always runs: it detects which package a change touches,
+# calls the matching package workflow as a reusable workflow, and reports the
+# single stable check `CI / All required checks`.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    name: Detect changed packages
+    runs-on: ubuntu-latest
+    outputs:
+      laravel: ${{ steps.classify.outputs.laravel }}
+      react: ${{ steps.classify.outputs.react }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@900f2210b1d28bbbd0bd22d17926b9e224e8f231 # v6
+        with:
+          fetch-depth: 0
+
+      - name: Classify changed files
+        id: classify
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          CHANGED_FILES="$(mktemp)"
+          BEFORE="${{ github.event.before }}"
+
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            git fetch --no-tags --depth=1 origin "${{ github.base_ref }}"
+            # Two-dot diff compares the base tip with the merged result. It needs
+            # no merge base, so it works with a shallow base fetch, and it is
+            # fail-safe: a file changed only on the base branch just runs more
+            # checks, never fewer.
+            git diff --name-only "origin/${{ github.base_ref }}" HEAD > "$CHANGED_FILES"
+          elif [ -n "$BEFORE" ] && [ "$BEFORE" != "0000000000000000000000000000000000000000" ]; then
+            git diff --name-only "$BEFORE" HEAD > "$CHANGED_FILES"
+          else
+            git diff-tree --no-commit-id --name-only -r HEAD > "$CHANGED_FILES"
+          fi
+
+          echo "--- changed files ---"
+          cat "$CHANGED_FILES"
+          echo "---------------------"
+
+          laravel=false
+          react=false
+
+          while IFS= read -r file; do
+            [ -n "$file" ] || continue
+
+            case "$file" in
+              packages/lingua-react/*|tests/Fixtures/lingua-contract.json|.github/workflows/*)
+                react=true
+                ;;
+            esac
+
+            case "$file" in
+              src/*|config/*|routes/*|resources/*|tests/*|composer.json|composer.lock|phpunit.xml|phpunit.xml.dist|pint.json|phpstan.neon.dist|rector.php|peck.json|.github/workflows/*)
+                laravel=true
+                ;;
+            esac
+          done < "$CHANGED_FILES"
+
+          echo "laravel=$laravel" >> "$GITHUB_OUTPUT"
+          echo "react=$react" >> "$GITHUB_OUTPUT"
+
+  laravel:
+    name: Laravel package
+    needs: changes
+    if: needs.changes.outputs.laravel == 'true'
+    uses: ./.github/workflows/tests.yml
+
+  react:
+    name: React package
+    needs: changes
+    if: needs.changes.outputs.react == 'true'
+    uses: ./.github/workflows/lingua-react.yml
+
+  required-checks:
+    name: All required checks
+    needs: [changes, laravel, react]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify every required job succeeded
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          status=0
+
+          check() {
+            name="$1"
+            result="$2"
+
+            case "$result" in
+              success|skipped)
+                echo "✓ $name: $result"
+                ;;
+              *)
+                echo "::error::$name did not pass (result: $result)"
+                status=1
+                ;;
+            esac
+          }
+
+          check "detect-changed-packages" "${{ needs.changes.result }}"
+          check "laravel" "${{ needs.laravel.result }}"
+          check "react" "${{ needs.react.result }}"
+
+          if [ "$status" -ne 0 ]; then
+            echo "::error::One or more required checks did not pass."
+            exit 1
+          fi
+
+          echo "All required checks passed."

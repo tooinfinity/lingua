@@ -20,8 +20,12 @@ jobs:
     runs-on: ubuntu-latest
     # Release tags are namespaced per package in this monorepo. Only a
     # `lingua-react-v<version>` tag publishes the npm package, so a Laravel
-    # release (plain `v<version>` tag) never publishes the adapter.
-    if: github.event_name != 'release' || startsWith(github.ref_name, 'lingua-react-v')
+    # release (plain `v<version>` tag) never publishes the adapter. A manual run
+    # publishes only from `main`, so a dispatch from another branch can never
+    # ship unreviewed code to npm.
+    if: |
+      (github.event_name == 'release' && startsWith(github.ref_name, 'lingua-react-v')) ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
 
     permissions:
       contents: read
@@ -91,9 +95,11 @@ jobs:
     name: Verify npm latest matches released version
     needs: publish
     runs-on: ubuntu-latest
-    # Verify the npm dist-tag only after a real publish, never after a dry run.
+    # Verify the npm dist-tag only after a real publish, never after a dry run
+    # and never when the publish job was skipped (manual run off `main`).
     if: |
-      github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.dry_run != true)
+      needs.publish.result == 'success' &&
+      (github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.dry_run != true))
     defaults:
       run:
         working-directory: packages/lingua-react

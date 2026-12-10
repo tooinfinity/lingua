@@ -522,11 +522,12 @@ MIT License. See [LICENSE.md](LICENSE.md).
 
 The adapter is developed in `packages/lingua-react/` of the
 [Laravel Lingua repository](https://github.com/tooinfinity/lingua). CI runs from
-the repository root in `.github/workflows/lingua-react.yml` on every push to
-`main` and on every pull request targeting `main` that changes the package. It
-is the pull-request gate for the `@tooinfinity/lingua-react` package. Releases and
+the repository root. The always-running `CI` workflow
+(`.github/workflows/required-checks.yml`) calls `.github/workflows/lingua-react.yml`
+when a change touches this package or the shared contract fixture, and reports
+one required check that covers the `@tooinfinity/lingua-react` jobs. Releases and
 manual publish dry runs use the separate `Publish lingua-react to npm` workflow,
-triggered by a `lingua-react-v<version>` tag.
+triggered by a `lingua-react-v<version>` tag or by a manual run from `main`.
 
 ### CI checks
 

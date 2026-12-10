@@ -1,47 +1,14 @@
 name: Tests
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'src/**'
-      - 'config/**'
-      - 'routes/**'
-      - 'resources/**'
-      - 'tests/**'
-      - 'composer.json'
-      - 'composer.lock'
-      - 'phpunit.xml'
-      - 'phpunit.xml.dist'
-      - 'pint.json'
-      - 'phpstan.neon.dist'
-      - 'rector.php'
-      - 'peck.json'
-      - '.github/workflows/tests.yml'
-  pull_request:
-    branches: [main]
-    paths:
-      - 'src/**'
-      - 'config/**'
-      - 'routes/**'
-      - 'resources/**'
-      - 'tests/**'
-      - 'composer.json'
-      - 'composer.lock'
-      - 'phpunit.xml'
-      - 'phpunit.xml.dist'
-      - 'pint.json'
-      - 'phpstan.neon.dist'
-      - 'rector.php'
-      - 'peck.json'
-      - '.github/workflows/tests.yml'
+  # Called by `.github/workflows/required-checks.yml`, which decides from the
+  # changed files whether this package needs validating. This workflow has no
+  # direct `paths` trigger, so the branch-protection check never depends on which
+  # files a pull request changes.
+  workflow_call:
 
 permissions:
   contents: read
-
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
 
 jobs:
   validate:

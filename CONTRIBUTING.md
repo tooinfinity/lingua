@@ -79,7 +79,9 @@ composer test:refactor
 
 ## Continuous integration
 
-The Laravel checks run in `.github/workflows/tests.yml` for changes to the root
-package, and the React checks run in `.github/workflows/lingua-react.yml` for
-changes under `packages/lingua-react/`. See [docs/CI.md](docs/CI.md) for the
-paths and jobs of each workflow.
+The always-running `CI` workflow (`.github/workflows/required-checks.yml`)
+detects which package a change touches, then calls `.github/workflows/tests.yml`
+for the root package or `.github/workflows/lingua-react.yml` for
+`packages/lingua-react/`. Branch protection requires only one check:
+`CI / All required checks`. See [docs/CI.md](docs/CI.md) for the change rules and
+the jobs of each workflow.

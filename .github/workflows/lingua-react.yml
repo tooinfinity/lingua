@@ -1,24 +1,12 @@
 name: Lingua React
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'packages/lingua-react/**'
-      # The canonical contract fixture is owned by the PHP package, so a change
-      # to it must re-run the contract comparison job.
-      - 'tests/Fixtures/lingua-contract.json'
-      - '.github/workflows/lingua-react.yml'
-  pull_request:
-    branches: [main]
-    paths:
-      - 'packages/lingua-react/**'
-      - 'tests/Fixtures/lingua-contract.json'
-      - '.github/workflows/lingua-react.yml'
-
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # Called by `.github/workflows/required-checks.yml`, which decides from the
+  # changed files whether this package needs validating. A change to the shared
+  # contract fixture also counts as a React change. This workflow has no direct
+  # `paths` trigger, so the branch-protection check never depends on which files
+  # a pull request changes.
+  workflow_call:
 
 permissions:
   contents: read

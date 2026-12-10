@@ -1,7 +1,6 @@
 # Lingua
 
-[![Tests](https://github.com/tooinfinity/lingua/actions/workflows/tests.yml/badge.svg)](https://github.com/tooinfinity/lingua/actions/workflows/tests.yml)
-[![Lingua React](https://github.com/tooinfinity/lingua/actions/workflows/lingua-react.yml/badge.svg)](https://github.com/tooinfinity/lingua/actions/workflows/lingua-react.yml)
+[![CI](https://github.com/tooinfinity/lingua/actions/workflows/required-checks.yml/badge.svg)](https://github.com/tooinfinity/lingua/actions/workflows/required-checks.yml)
 [![PHP Version](https://img.shields.io/packagist/php-v/tooinfinity/lingua)](https://packagist.org/packages/tooinfinity/lingua)
 [![Laravel Version](https://img.shields.io/badge/Laravel-12.x%20%7C%2013.x-red.svg)](https://laravel.com)
 [![Latest Stable Version](https://img.shields.io/packagist/v/tooinfinity/lingua)](https://packagist.org/packages/tooinfinity/lingua)
