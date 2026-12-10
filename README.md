@@ -1,6 +1,6 @@
 # Lingua
 
-[![Tests](https://github.com/tooinfinity/lingua/actions/workflows/tests.yml/badge.svg)](https://github.com/tooinfinity/lingua/actions/workflows/tests.yml)
+[![CI](https://github.com/tooinfinity/lingua/actions/workflows/required-checks.yml/badge.svg)](https://github.com/tooinfinity/lingua/actions/workflows/required-checks.yml)
 [![PHP Version](https://img.shields.io/packagist/php-v/tooinfinity/lingua)](https://packagist.org/packages/tooinfinity/lingua)
 [![Laravel Version](https://img.shields.io/badge/Laravel-12.x%20%7C%2013.x-red.svg)](https://laravel.com)
 [![Latest Stable Version](https://img.shields.io/packagist/v/tooinfinity/lingua)](https://packagist.org/packages/tooinfinity/lingua)
@@ -90,7 +90,7 @@ return [
 
 ### 6. Use in React
 
-See the [React adapter documentation](https://github.com/tooinfinity/lingua-react#readme) for the
+See the [React adapter documentation](./packages/lingua-react/README.md) for the
 `useTranslations()` hook and framework-specific usage.
 
 ## Documentation
@@ -117,6 +117,21 @@ dependency; the React adapter is separate and is not required for non-React use.
 | Adapter | Package | Install command |
 |---------|---------|-----------------|
 | React (Inertia.js) | `@tooinfinity/lingua-react` | `php artisan lingua:install --adapter=react` |
+
+### Repository layout
+
+This repository hosts both packages. Each one keeps its own version, tags,
+changelog, and release process.
+
+| Path | Package | Registry |
+|------|---------|----------|
+| `/` | `tooinfinity/lingua` | Packagist (Composer) |
+| `/packages/lingua-react` | `@tooinfinity/lingua-react` | npm |
+
+The Laravel package stays at the repository root, so Composer installation and
+Packagist discovery are unchanged. See [CONTRIBUTING.md](CONTRIBUTING.md) for the
+commands of each package, and [SEMVER.md](SEMVER.md) for the release and tag
+conventions.
 
 Framework-specific behavior lives in separate adapters. The Inertia page-prop
 contract shared by `LinguaMiddleware` contains no React- or Vue-specific
@@ -237,7 +252,7 @@ shares that same value under the `lingua` key of every Inertia page:
 
 Frontend adapters consume this payload through Inertia's page props. See the
 [Inertia integration guide](./docs/inertia.md) for the full payload shape and
-the [React adapter documentation](https://github.com/tooinfinity/lingua-react#readme) for framework-specific
+the [React adapter documentation](./packages/lingua-react/README.md) for framework-specific
 consumption.
 
 ## Translation File Formats

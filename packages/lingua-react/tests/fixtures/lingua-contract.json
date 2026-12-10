@@ -1,0 +1,26 @@
+{
+  "locale": "ar",
+  "locales": ["en", "fr", "ar"],
+  "translations": {
+    "messages": {
+      "welcome": "مرحباً",
+      "greeting": "مرحباً :name"
+    },
+    "nested": {
+      "group": {
+        "deep": "قيمة عميقة"
+      }
+    },
+    "auth.login": "تسجيل الدخول",
+    "values": {
+      "quantity": 2,
+      "enabled": true,
+      "nullable": null,
+      "items": ["first", "second"],
+      "nestedItems": [{"label": "first"}]
+    }
+  },
+  "direction": "rtl",
+  "isRtl": true,
+  "localeSwitchEndpoint": "/locale"
+}

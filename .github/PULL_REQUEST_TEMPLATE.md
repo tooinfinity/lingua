@@ -22,6 +22,11 @@ Fixes # (issue)
 - [ ] `composer lint` passes
 - [ ] `composer test:types` passes
 
+<!--- For changes under `packages/lingua-react/`: -->
+- [ ] `npm run typecheck` passes
+- [ ] `npm run test` passes
+- [ ] `npm run build` passes
+
 ## Checklist
 
 <!--- Go over all the following points, and put an `x` in all the boxes that apply. -->

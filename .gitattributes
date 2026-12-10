@@ -1,4 +1,5 @@
 /art               export-ignore
+/packages          export-ignore
 /docs              export-ignore
 /tests             export-ignore
 /scripts           export-ignore

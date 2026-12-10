@@ -1,10 +1,39 @@
 # Continuous Integration
 
-This document describes the CI workflow (`.github/workflows/tests.yml`) for the `tooinfinity/lingua` package, the quality gates it enforces, and the status checks maintainers should require before merging a pull request.
+The repository validates two packages with one always-running workflow that calls two package workflows:
 
-## Workflow overview
+| Workflow | File | Role |
+|----------|------|------|
+| `CI` | `.github/workflows/required-checks.yml` | Runs on every push to `main` and every pull request. Detects which package a change touches, calls the matching package workflows, and reports the single required check `CI / All required checks`. |
+| `Tests` | `.github/workflows/tests.yml` | Laravel package checks (`tooinfinity/lingua`, repository root). Reusable: called only when Laravel files change. |
+| `Lingua React` | `.github/workflows/lingua-react.yml` | Adapter checks (`@tooinfinity/lingua-react`, `packages/lingua-react/`). Reusable: called only when React files change. |
 
-The workflow runs on every push to `main` and on every pull request targeting `main`. It uses least-privilege permissions (`contents: read`) and cancels obsolete in-progress runs for the same branch or pull request via [concurrency](https://docs.github.com/en/actions/using-jobs/using-concurrency).
+| Release workflow | File | Role |
+|------------------|------|------|
+| `Publish lingua-react to npm` | `.github/workflows/lingua-react-publish.yml` | Publishes the adapter for a `lingua-react-v<version>` release tag, or a manual run from `main`. Never publishes from a Laravel release tag (see [Releasing](#releasing)). |
+
+This document describes the gate first, then the Laravel and React package workflows. The two package workflows stay independent: a change in one package does not run the other package's jobs.
+
+## The required check
+
+GitHub branch protection cannot require different status checks for different sets of changed files, and a required check that never starts blocks the merge. Path filters on the package workflows would therefore make required checks unreliable.
+
+Instead, `CI` always runs and does the filtering itself:
+
+| Change | Package workflows that run |
+|--------|---------------------------|
+| `src/**`, `config/**`, `routes/**`, `resources/**`, `tests/**`, `composer.json`, `composer.lock`, or the PHP tooling files | `Tests` |
+| `packages/lingua-react/**` or `tests/Fixtures/lingua-contract.json` | `Lingua React` |
+| `.github/workflows/**` | Both |
+| Anything else, such as documentation | Neither; the required check still passes |
+
+The gate job `All required checks` runs even when both package workflows are skipped, and it fails if the detection job or any started package workflow did not succeed. Require only `CI / All required checks` in branch protection.
+
+## Laravel workflow
+
+### Workflow overview
+
+The workflow runs when `CI` calls it, which happens when a change touches the root package. Changes under `packages/lingua-react/` do not start it. It uses least-privilege permissions (`contents: read`). Obsolete in-progress runs for the same branch or pull request are cancelled by the [concurrency](https://docs.github.com/en/actions/using-jobs/using-concurrency) group in `required-checks.yml`.
 
 Third-party actions are pinned to immutable commit SHAs (with version comments) and dependency cache keys include `composer.lock` / `composer.json` hashes so dependency changes always bust the cache.
 
@@ -25,16 +54,41 @@ The `test` compatibility matrix is intentionally different: it updates dependenc
 
 All jobs are independent and run in parallel, so each reports its own failure without being blocked by another job.
 
-## Required status checks before merging
+### Required status checks before merging
 
-Maintainers should require the following status checks on the `main` branch (via repository branch protection, configured separately):
+Require one check on `main` (via repository branch protection, configured separately): **`CI / All required checks`**. It covers `validate`, `quality`, the 16-combination `test` matrix, and `audit` whenever the Laravel workflow runs, and it passes when a pull request needs neither package workflow.
 
-1. **`Tests / Validate Composer manifest & lock file`** (`validate`)
-2. **`Tests / Quality suite (Pint, coverage, type coverage, PHPStan, Rector)`** (`quality`)
-3. **`Tests / Tests PHP ... - Laravel ... - Inertia ... - ... - ...`** (`test`) — all 16 matrix combinations across PHP 8.4 and 8.5 must pass
-4. **`Tests / Composer dependency security audit`** (`audit`)
+Do not merge a pull request unless that check is green. If `audit` reports a production dependency vulnerability, either fix it or document a narrowly scoped exception — do not broadly suppress audit findings. Advisories in dev-only tooling are outside this blocking job and should be assessed separately.
 
-Do not merge a pull request unless all required checks are green. If `audit` reports a production dependency vulnerability, either fix it or document a narrowly scoped exception — do not broadly suppress audit findings. Advisories in dev-only tooling are outside this blocking job and should be assessed separately.
+## React workflow
+
+`.github/workflows/lingua-react.yml` is called by `CI` when a change touches `packages/lingua-react/` or the shared contract fixture, and it runs with `packages/lingua-react` as the working directory.
+
+| Job | Purpose |
+|-----|---------|
+| `contract-fixture` | Compares the adapter's test fixture with the canonical PHP fixture: `cmp tests/Fixtures/lingua-contract.json packages/lingua-react/tests/fixtures/lingua-contract.json`. The fixture stays owned by the PHP package, so a change to `tests/Fixtures/lingua-contract.json` also runs this workflow. |
+| `test` | Installs from `package-lock.json` (`npm ci`), then runs `npm run typecheck`, `npm run test`, and `npm run build` on Node 20/22/24 across the Inertia 2 × React 18/19 and Inertia 3 × React 19 matrix. |
+| `package-validation` | Packs the tarball with `npm pack`, verifies the ESM runtime and declarations are present and no CJS bundle ships, then installs the tarball in a clean consumer and imports the package name. |
+| `audit` | Runs `npm audit --omit=dev` against the locked tree. |
+
+The npm package keeps its own `package-lock.json` inside `packages/lingua-react/`. There is no root JavaScript workspace and no second lock file, so Composer and npm stay independent.
+
+### Required status checks for React changes
+
+Do not require the React job names in branch protection. `CI / All required checks` already fails when any started `Lingua React` job fails, and it still passes for a pull request that needs no React job. Adding the individual React jobs would also block pull requests that never start them.
+
+## Releasing
+
+Both packages release from this repository and never from one another:
+
+| Package | Tag | Release path |
+|---------|-----|--------------|
+| Laravel | `v<version>` | Push the tag. Packagist reads the root `composer.json` and the exported archive. |
+| npm adapter | `lingua-react-v<version>` | Publish a GitHub release with that tag. `Publish lingua-react to npm` runs in `packages/lingua-react` and publishes with `NPM_TOKEN`. |
+
+The npm publish job is skipped for any other tag, so a Laravel release cannot publish the adapter. A manual run of `Publish lingua-react to npm` publishes only from `main`; a dispatch from any other branch is skipped, so unreviewed branch code cannot reach npm. The `version-skew-check` job runs only after a publish that succeeded.
+
+The `packages/` directory is marked `export-ignore` in `.gitattributes`, so the Composer archive excludes the React package.
 
 ## Local parity
 

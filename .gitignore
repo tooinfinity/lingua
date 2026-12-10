@@ -4,7 +4,6 @@
 /.php-cs-fixer.php
 /phpunit.xml
 /vendor/
-/lingua-react/
 /.idea
 *.swp
 *.swo

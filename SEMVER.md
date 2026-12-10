@@ -109,7 +109,23 @@ For any change that affects a documented or exported public contract:
 
 The PR template includes a "Public API Compatibility" checklist. The options are mutually exclusive in practice, and reviewers must verify the selected classification before approving.
 
-## 7. Recommendations for both repositories
+## 7. Tag conventions in the shared repository
+
+Both packages live in one repository (`tooinfinity/lingua`). Git tags keep the
+releases apart:
+
+| Package | Tag format | Example | What it releases |
+|---------|------------|---------|------------------|
+| Laravel Lingua | `v<version>` | `v1.4.0` | Packagist reads the root `composer.json` on tag push. |
+| `@tooinfinity/lingua-react` | `lingua-react-v<version>` | `lingua-react-v2.2.0` | The `Publish lingua-react to npm` workflow publishes from `packages/lingua-react/`. |
+
+One tag never releases both packages. Publish a version of each package only
+when that package changed, or when a coordinated compatibility change requires
+both. Versions are not synchronized. The adapter's historical tags stay in the
+old `tooinfinity/lingua-react` repository; this repository starts its adapter
+tag series at `lingua-react-v<next version>`.
+
+## 8. Recommendations for both packages
 
 - Follow SemVer for Composer (`lingua`) and npm (`lingua-react`) releases respectively.
 - Treat configuration/facade contracts (lingua) and exports/TypeScript contracts (lingua-react) as public.
@@ -122,4 +138,4 @@ The PR template includes a "Public API Compatibility" checklist. The options are
 
 SemVer does not mean you can never simplify or remove an API. It means you communicate that change correctly and give consumers an appropriate upgrade path.
 
-One focused GitHub issue should be created in each repository to establish and track adoption of this policy.
+One focused GitHub issue should be created in this repository to establish and track adoption of this policy for both packages.
