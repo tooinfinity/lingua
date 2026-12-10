@@ -1,0 +1,212 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  contract-fixture:
+    name: Cross-repository Inertia payload contract
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout adapter
+        uses: actions/checkout@900f2210b1d28bbbd0bd22d17926b9e224e8f231 # v6
+
+      - name: Checkout canonical PHP fixture
+        uses: actions/checkout@900f2210b1d28bbbd0bd22d17926b9e224e8f231 # v6
+        with:
+          repository: tooinfinity/lingua
+          ref: main
+          path: .ci/lingua
+          sparse-checkout: tests/Fixtures/lingua-contract.json
+          sparse-checkout-cone-mode: false
+
+      - name: Verify fixture matches the PHP core contract
+        run: cmp .ci/lingua/tests/Fixtures/lingua-contract.json tests/fixtures/lingua-contract.json
+
+  test:
+    name: Test & build (Node ${{ matrix.node-version }} / Inertia ${{ matrix.inertia-version }} / React ${{ matrix.react-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Inertia 2 supports React 18 and 19
+          - node-version: 20
+            inertia-version: '2'
+            react-version: '18'
+          - node-version: 22
+            inertia-version: '2'
+            react-version: '18'
+          - node-version: 24
+            inertia-version: '2'
+            react-version: '18'
+          # Inertia 3 requires React 19
+          - node-version: 20
+            inertia-version: '3'
+            react-version: '19'
+          - node-version: 22
+            inertia-version: '3'
+            react-version: '19'
+          - node-version: 24
+            inertia-version: '3'
+            react-version: '19'
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@900f2210b1d28bbbd0bd22d17926b9e224e8f231 # v6
+
+      - name: Setup Node.js ${{ matrix.node-version }}
+        uses: actions/setup-node@ad1b57eb8159e2fd3cc753317dd4a4016287218f # v6
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: 'npm'
+
+      - name: Install dependencies (lock-file based)
+        run: npm ci
+
+      - name: Install Inertia ${{ matrix.inertia-version }} and React ${{ matrix.react-version }}
+        run: npm install @inertiajs/react@${{ matrix.inertia-version }} react@${{ matrix.react-version }} react-dom@${{ matrix.react-version }} --no-save --legacy-peer-deps
+
+      - name: Type check (strict)
+        run: npm run typecheck
+
+      - name: Run automated test suite (issue #21)
+        run: npm run test
+
+      - name: Production Vite build and declaration generation
+        run: npm run build
+
+  package-validation:
+    name: Published-package validation (Node ${{ matrix.node-version }} / Inertia ${{ matrix.inertia-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - node-version: 20
+            inertia-version: '2'
+            react-version: '18'
+          - node-version: 22
+            inertia-version: '2'
+            react-version: '18'
+          - node-version: 24
+            inertia-version: '2'
+            react-version: '18'
+          - node-version: 20
+            inertia-version: '3'
+            react-version: '19'
+          - node-version: 22
+            inertia-version: '3'
+            react-version: '19'
+          - node-version: 24
+            inertia-version: '3'
+            react-version: '19'
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@900f2210b1d28bbbd0bd22d17926b9e224e8f231 # v6
+
+      - name: Setup Node.js ${{ matrix.node-version }}
+        uses: actions/setup-node@ad1b57eb8159e2fd3cc753317dd4a4016287218f # v6
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: 'npm'
+
+      - name: Install dependencies (lock-file based)
+        run: npm ci
+
+      - name: Build the package
+        run: npm run build
+
+      - name: Create pack destination directory
+        run: mkdir -p .ci-pack
+
+      - name: Pack the npm package tarball
+        run: npm pack --pack-destination .ci-pack
+
+      - name: Verify packed tarball contents
+        run: |
+          TARBALL="$(ls .ci-pack/*.tgz | head -n 1)"
+          echo "Tarball: $TARBALL"
+          echo "--- tarball contents ---"
+          tar tzf "$TARBALL"
+          echo "------------------------"
+          # npm pack prefixes every entry with a top-level "package/" directory.
+          for expected in \
+            package.json \
+            CHANGELOG.md \
+            dist/lingua-react.js \
+            dist/index.d.ts; do
+            if ! tar tzf "$TARBALL" | sed 's#^package/##' | grep -qx "$expected"; then
+              echo "::error::Missing expected file in packed tarball: $expected"
+              exit 1
+            fi
+          done
+          if tar tzf "$TARBALL" | grep -q '^package/dist/lingua-react.cjs$'; then
+            echo "::error::Unexpected CommonJS bundle in packed tarball"
+            exit 1
+          fi
+          echo "✓ ESM runtime, declarations, and package metadata present; no CJS bundle"
+
+      - name: Verify package-name imports from the packed artifact
+        run: |
+          TARBALL="$(realpath .ci-pack/*.tgz)"
+          CONSUMER="$(mktemp -d)"
+          cd "$CONSUMER"
+          npm init -y >/dev/null
+          npm install "$TARBALL" \
+            "react@^${{ matrix.react-version }}" \
+            "react-dom@^${{ matrix.react-version }}" \
+            "@inertiajs/react@^${{ matrix.inertia-version }}" \
+            --legacy-peer-deps >/dev/null
+          node --input-type=module -e '
+            const mod = await import("@tooinfinity/lingua-react");
+            if (typeof mod.useTranslations !== "function") {
+              throw new Error("useTranslations is missing from the ESM package export");
+            }
+            console.log("✓ ESM package import works");
+          '
+          node -e '
+            try {
+              require("@tooinfinity/lingua-react");
+            } catch (error) {
+              if (error.code !== "ERR_PACKAGE_PATH_NOT_EXPORTED") throw error;
+              console.log("✓ CommonJS is intentionally not exported");
+              process.exit(0);
+            }
+            console.error("CommonJS require unexpectedly succeeded");
+            process.exit(1);
+          '
+
+  audit:
+    name: Dependency audit
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@900f2210b1d28bbbd0bd22d17926b9e224e8f231 # v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@ad1b57eb8159e2fd3cc753317dd4a4016287218f # v6
+        with:
+          node-version: 20
+          cache: 'npm'
+
+      - name: Install dependencies (lock-file based)
+        run: npm ci
+
+      - name: Run npm dependency vulnerability audit
+        # The package declares no runtime dependencies (only peer dependencies
+        # provided by consumers), so the production-dependency audit surface is
+        # validated with --omit=dev. Dev-tooling findings are tracked via
+        # Dependabot; any production/runtime vulnerability blocks merge, and
+        # exceptions require a maintainer-approved, documented exemption.
+        run: npm audit --omit=dev

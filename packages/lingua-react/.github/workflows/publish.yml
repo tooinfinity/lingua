@@ -1,0 +1,118 @@
+name: Publish to npm
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Dry run (skip actual publish)'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    name: Publish
+    runs-on: ubuntu-latest
+    
+    permissions:
+      contents: read
+      id-token: write
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@900f2210b1d28bbbd0bd22d17926b9e224e8f231 #v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@ad1b57eb8159e2fd3cc753317dd4a4016287218f #v6
+        with:
+          node-version: 20
+          cache: 'npm'
+          registry-url: 'https://registry.npmjs.org'
+
+      - name: Verify package and release versions
+        run: |
+          PACKAGE_VERSION=$(node -p "require('./package.json').version")
+          LOCK_VERSION=$(node -p "require('./package-lock.json').version")
+          LOCK_ROOT_VERSION=$(node -p "require('./package-lock.json').packages[''].version")
+
+          if [ "$PACKAGE_VERSION" != "$LOCK_VERSION" ] || [ "$PACKAGE_VERSION" != "$LOCK_ROOT_VERSION" ]; then
+            echo "::error::Version mismatch: package.json=$PACKAGE_VERSION, package-lock.json=$LOCK_VERSION, lockfile root=$LOCK_ROOT_VERSION"
+            exit 1
+          fi
+
+          if [ "$GITHUB_EVENT_NAME" = "release" ]; then
+            RELEASE_VERSION="${GITHUB_REF_NAME#v}"
+            if [ "$PACKAGE_VERSION" != "$RELEASE_VERSION" ]; then
+              echo "::error::Release tag v$RELEASE_VERSION does not match package.json version $PACKAGE_VERSION"
+              exit 1
+            fi
+          fi
+
+          echo "✓ Package, lockfile, and release versions are consistent."
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Type check
+        run: npm run typecheck
+
+      - name: Run tests
+        run: npm run test
+
+      - name: Build
+        run: npm run build
+
+      - name: Publish to npm
+        run: |
+          if [ "${{ inputs.dry_run }}" = "true" ]; then
+            echo "🧪 Dry run mode - showing what would be published:"
+            npm pack --dry-run
+          else
+            npm publish --access public --provenance
+          fi
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+  version-skew-check:
+    name: Verify npm latest matches released version
+    needs: publish
+    runs-on: ubuntu-latest
+    # Verify the npm dist-tag only after a real publish, never after a dry run.
+    if: |
+      github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.dry_run != true)
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@900f2210b1d28bbbd0bd22d17926b9e224e8f231 # v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@ad1b57eb8159e2fd3cc753317dd4a4016287218f # v6
+        with:
+          node-version: 20
+          cache: 'npm'
+
+      - name: Compare released version to npm latest dist-tag
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          echo "Released version (package.json): $VERSION"
+          # npm registry dist-tags can be eventually consistent after a publish;
+          # retry with backoff before declaring skew.
+          MAX_ATTEMPTS=10
+          SLEEP=3
+          LATEST=""
+          for i in $(seq 1 "$MAX_ATTEMPTS"); do
+            LATEST=$(npm view @tooinfinity/lingua-react dist-tags.latest 2>/dev/null || true)
+            if [ "$LATEST" = "$VERSION" ]; then
+              echo "npm latest dist-tag: $LATEST (attempt $i)"
+              echo "✓ npm latest ($LATEST) matches released version ($VERSION)"
+              exit 0
+            fi
+            echo "attempt $i: npm latest is '$LATEST', expected '$VERSION' — retrying in ${SLEEP}s"
+            sleep "$SLEEP"
+            SLEEP=$((SLEEP * 2))
+          done
+          echo "::error::Version skew detected: package.json version is $VERSION but npm latest is $LATEST after $MAX_ATTEMPTS attempts"
+          exit 1

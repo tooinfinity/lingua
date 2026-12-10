@@ -1,0 +1,69 @@
+{
+  "name": "@tooinfinity/lingua-react",
+  "version": "2.1.0",
+  "description": "React bindings for Laravel Lingua - translations made easy with Inertia.js",
+  "type": "module",
+  "module": "./dist/lingua-react.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/lingua-react.js"
+      }
+    }
+  },
+  "sideEffects": false,
+  "files": [
+    "dist",
+    "CHANGELOG.md"
+  ],
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "build": "vite build && tsc --emitDeclarationOnly",
+    "dev": "vite build --watch",
+    "typecheck": "tsc --noEmit && tsc --project tsconfig.tests.json",
+    "test": "vitest run",
+    "prepublishOnly": "npm run build"
+  },
+  "keywords": [
+    "laravel",
+    "lingua",
+    "react",
+    "inertia",
+    "i18n",
+    "translations",
+    "localization"
+  ],
+  "author": "TooInfinity",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tooinfinity/lingua-react.git"
+  },
+  "bugs": {
+    "url": "https://github.com/tooinfinity/lingua-react/issues"
+  },
+  "homepage": "https://github.com/tooinfinity/lingua-react#readme",
+  "peerDependencies": {
+    "@inertiajs/react": "^2.0.0 || ^3.0.0",
+    "react": "^18.0.0 || ^19.0.0",
+    "react-dom": "^18.0.0 || ^19.0.0"
+  },
+  "devDependencies": {
+    "@inertiajs/react": "^2.0.0 || ^3.0.0",
+    "@testing-library/dom": "^10.0.0",
+    "@testing-library/react": "^16.3.3",
+    "@types/node": "^25.0.8",
+    "@types/react": "^18.2.0 || ^19.0.0",
+    "happy-dom": "^17.6.3",
+    "react": "^18.2.0 || ^19.0.0",
+    "react-dom": "^18.2.0 || ^19.0.0",
+    "typescript": "^5.3.0",
+    "vite": "^6.0.0",
+    "vite-plugin-dts": "^4.0.0",
+    "vitest": "^3.2.7"
+  }
+}
