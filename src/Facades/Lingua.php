@@ -15,6 +15,7 @@ use TooInfinity\Lingua\Lingua as LinguaService;
  * @method static array<string, mixed> translations()
  * @method static array<string, mixed> translationsFor(array<string> $groups)
  * @method static array<string, mixed> translationGroup(string $group)
+ * @method static string choice(string $key, int|float $count, array<string, string|int|float> $replace = [], string|null $locale = null)
  * @method static array<string> availableGroups()
  * @method static void onMissingTranslation(callable $callback)
  * @method static array{locale: string, locales: array<string>, translations: array<string, mixed>, direction: string, isRtl: bool, localeSwitchEndpoint?: string} payload(array<string>|null $groups = null, string|null $locale = null)

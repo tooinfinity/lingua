@@ -65,7 +65,7 @@ jobs:
             [ -n "$file" ] || continue
 
             case "$file" in
-              packages/lingua-react/*|tests/Fixtures/lingua-contract.json|.github/workflows/*)
+              packages/lingua-react/*|tests/Fixtures/lingua-*.json|.github/workflows/*)
                 react=true
                 ;;
             esac

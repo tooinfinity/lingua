@@ -13,10 +13,13 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\Route;
 use TooInfinity\Lingua\Contracts\LocaleResolverInterface;
+use TooInfinity\Lingua\Exceptions\InvalidPluralDefinitionException;
 use TooInfinity\Lingua\Exceptions\InvalidTranslationGroupException;
 use TooInfinity\Lingua\Exceptions\MalformedTranslationFileException;
 use TooInfinity\Lingua\Exceptions\UnsupportedLocaleException;
 use TooInfinity\Lingua\Support\Diagnostics\MissingTranslationDiagnostics;
+use TooInfinity\Lingua\Support\Pluralization\PluralRules;
+use TooInfinity\Lingua\Support\Pluralization\PluralTranslator;
 use TooInfinity\Lingua\Support\Resolvers\AcceptLanguageResolver;
 use TooInfinity\Lingua\Support\Resolvers\CookieResolver;
 use TooInfinity\Lingua\Support\Resolvers\SessionResolver;
@@ -30,6 +33,8 @@ final readonly class Lingua
     private PhpTranslationDriver $phpTranslationDriver;
 
     private JsonTranslationDriver $jsonTranslationDriver;
+
+    private PluralTranslator $pluralTranslator;
 
     /**
      * @param  array<LocaleResolverInterface>|null  $resolvers
@@ -48,6 +53,10 @@ final readonly class Lingua
         $this->applicationDefaultLocale = $this->normalizeLocale($locale ?? 'en');
         $this->phpTranslationDriver = new PhpTranslationDriver($this->app);
         $this->jsonTranslationDriver = new JsonTranslationDriver($this->app);
+        $this->pluralTranslator = new PluralTranslator(
+            new PluralRules,
+            fn (string $locale): array => $this->loadTranslationsForLocale($locale),
+        );
     }
 
     /**
@@ -246,6 +255,30 @@ final readonly class Lingua
     public function translationGroup(string $group): array
     {
         return $this->loadGroupForLocale($group, $this->getLocale());
+    }
+
+    /**
+     * Select and format a plural form for a translation key.
+     *
+     * A plural definition is a map of CLDR plural categories to strings, for
+     * example ['one' => ':count apple', 'other' => ':count apples']. The active
+     * locale selects the category, and the definition arrives through the
+     * configured translation driver. `:count` is always available for
+     * replacement; other replacement values follow Laravel's `:placeholder`
+     * convention.
+     *
+     * A missing key returns the key unchanged. When the selected category is
+     * not defined, the `other` form is used; when `other` is also missing, the
+     * first defined category in canonical order is used.
+     *
+     * @param  array<string, string|int|float>  $replace
+     *
+     * @throws BindingResolutionException
+     * @throws InvalidPluralDefinitionException
+     */
+    public function choice(string $key, int|float $count, array $replace = [], ?string $locale = null): string
+    {
+        return $this->pluralTranslator->choice($key, $count, $replace, $locale ?? $this->getLocale());
     }
 
     /**

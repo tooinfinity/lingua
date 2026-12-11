@@ -1,0 +1,257 @@
+{
+  "cases": [
+    {
+      "name": "english selects a singular form",
+      "locale": "en",
+      "key": "messages.apples",
+      "count": 1,
+      "translations": {
+        "messages": {
+          "apples": { "one": ":count apple", "other": ":count apples" }
+        }
+      },
+      "expected": "1 apple"
+    },
+    {
+      "name": "english selects a plural form for zero",
+      "locale": "en",
+      "key": "messages.apples",
+      "count": 0,
+      "translations": {
+        "messages": {
+          "apples": { "one": ":count apple", "other": ":count apples" }
+        }
+      },
+      "expected": "0 apples"
+    },
+    {
+      "name": "french uses the singular form for zero and one",
+      "locale": "fr",
+      "key": "messages.apples",
+      "count": 0,
+      "translations": {
+        "messages": {
+          "apples": { "one": ":count pomme", "other": ":count pommes" }
+        }
+      },
+      "expected": "0 pomme"
+    },
+    {
+      "name": "russian selects one, few, many, and other forms",
+      "locale": "ru",
+      "key": "messages.apples",
+      "count": 2,
+      "translations": {
+        "messages": {
+          "apples": {
+            "one": ":count яблоко",
+            "few": ":count яблока",
+            "many": ":count яблок",
+            "other": ":count яблока"
+          }
+        }
+      },
+      "expected": "2 яблока"
+    },
+    {
+      "name": "russian uses the many form for five",
+      "locale": "ru",
+      "key": "messages.apples",
+      "count": 5,
+      "translations": {
+        "messages": {
+          "apples": {
+            "one": ":count яблоко",
+            "few": ":count яблока",
+            "many": ":count яблок",
+            "other": ":count яблока"
+          }
+        }
+      },
+      "expected": "5 яблок"
+    },
+    {
+      "name": "russian uses the one form for the twenty-one boundary",
+      "locale": "ru",
+      "key": "messages.apples",
+      "count": 21,
+      "translations": {
+        "messages": {
+          "apples": {
+            "one": ":count яблоко",
+            "few": ":count яблока",
+            "many": ":count яблок",
+            "other": ":count яблока"
+          }
+        }
+      },
+      "expected": "21 яблоко"
+    },
+    {
+      "name": "russian uses the other form for a fractional count",
+      "locale": "ru",
+      "key": "messages.apples",
+      "count": 1.5,
+      "translations": {
+        "messages": {
+          "apples": {
+            "one": ":count яблоко",
+            "few": ":count яблока",
+            "many": ":count яблок",
+            "other": ":count яблока"
+          }
+        }
+      },
+      "expected": "1.5 яблока"
+    },
+    {
+      "name": "arabic selects the zero category",
+      "locale": "ar",
+      "key": "messages.apples",
+      "count": 0,
+      "translations": {
+        "messages": {
+          "apples": {
+            "zero": "لا تفاح",
+            "one": "تفاحة واحدة",
+            "two": "تفاحتان",
+            "few": ":count تفاحات",
+            "many": ":count تفاحة",
+            "other": ":count تفاحة"
+          }
+        }
+      },
+      "expected": "لا تفاح"
+    },
+    {
+      "name": "arabic selects the two category",
+      "locale": "ar",
+      "key": "messages.apples",
+      "count": 2,
+      "translations": {
+        "messages": {
+          "apples": {
+            "zero": "لا تفاح",
+            "one": "تفاحة واحدة",
+            "two": "تفاحتان",
+            "few": ":count تفاحات",
+            "many": ":count تفاحة",
+            "other": ":count تفاحة"
+          }
+        }
+      },
+      "expected": "تفاحتان"
+    },
+    {
+      "name": "arabic selects the few category",
+      "locale": "ar",
+      "key": "messages.apples",
+      "count": 3,
+      "translations": {
+        "messages": {
+          "apples": {
+            "zero": "لا تفاح",
+            "one": "تفاحة واحدة",
+            "two": "تفاحتان",
+            "few": ":count تفاحات",
+            "many": ":count تفاحة",
+            "other": ":count تفاحة"
+          }
+        }
+      },
+      "expected": "3 تفاحات"
+    },
+    {
+      "name": "arabic selects the many category",
+      "locale": "ar",
+      "key": "messages.apples",
+      "count": 11,
+      "translations": {
+        "messages": {
+          "apples": {
+            "zero": "لا تفاح",
+            "one": "تفاحة واحدة",
+            "two": "تفاحتان",
+            "few": ":count تفاحات",
+            "many": ":count تفاحة",
+            "other": ":count تفاحة"
+          }
+        }
+      },
+      "expected": "11 تفاحة"
+    },
+    {
+      "name": "japanese uses a single other form",
+      "locale": "ja",
+      "key": "messages.apples",
+      "count": 1,
+      "translations": {
+        "messages": { "apples": { "other": ":count 個" } }
+      },
+      "expected": "1 個"
+    },
+    {
+      "name": "interpolates the count and other replacement values",
+      "locale": "en",
+      "key": "messages.items",
+      "count": 3,
+      "replacements": { "name": "Jane" },
+      "translations": {
+        "messages": {
+          "items": {
+            "one": ":count item for :name",
+            "other": ":count items for :name"
+          }
+        }
+      },
+      "expected": "3 items for Jane"
+    },
+    {
+      "name": "interpolates Laravel placeholder case variants",
+      "locale": "en",
+      "key": "messages.items",
+      "count": 3,
+      "translations": {
+        "messages": {
+          "items": {
+            "one": ":Count item",
+            "other": ":Count items / :COUNT"
+          }
+        }
+      },
+      "expected": "3 items / 3"
+    },
+    {
+      "name": "uses the other form when the selected category is undefined",
+      "locale": "ru",
+      "key": "messages.apples",
+      "count": 5,
+      "translations": {
+        "messages": {
+          "apples": { "one": ":count яблоко", "other": ":count яблока" }
+        }
+      },
+      "expected": "5 яблока"
+    },
+    {
+      "name": "uses the first defined category when other is undefined",
+      "locale": "en",
+      "key": "messages.apples",
+      "count": 5,
+      "translations": {
+        "messages": { "apples": { "one": ":count apple" } }
+      },
+      "expected": "5 apple"
+    },
+    {
+      "name": "resolves a flat dot-separated key",
+      "locale": "en",
+      "key": "messages.apples",
+      "count": 1,
+      "translations": {
+        "messages.apples": { "one": ":count apple", "other": ":count apples" }
+      },
+      "expected": "1 apple"
+    }
+  ]
+}

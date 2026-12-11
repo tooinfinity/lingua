@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Added `choice(key, count, replacements?)` to `useTranslations()` for locale-aware pluralization. It consumes the canonical plural catalog map from the PHP package, selects the CLDR category with `Intl.PluralRules` using the active payload locale, interpolates `:count` and other replacement values, reflects locale changes without stale memoized results, returns the key for a missing or invalid definition, and leaves `__()` unchanged (#106).
+- Added the `PluralCategory`, `PluralForms`, and `ChoiceFunction` type exports.
 - Added opt-in missing translation diagnostics: `useTranslations({ warnOnMissing, onMissingTranslation })` reports unresolved keys with the active locale, deduplicates repeats per locale and key, never includes interpolation values, and emits no console warnings in production builds (#105).
 - Expose the backend-generated `localeSwitchEndpoint` through `useTranslations()` and update the locale-switching docs; older payloads fall back to `/locale` (#54).
 - Added runtime and compile-time tests for the shared Inertia payload contract, and CI now verifies the adapter fixture matches the canonical fixture maintained by `tooinfinity/lingua` (#53).

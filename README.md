@@ -138,6 +138,28 @@ contract shared by `LinguaMiddleware` contains no React- or Vue-specific
 assumptions, so the same payload can be consumed by any future adapter without
 changing the PHP package.
 
+## Pluralization
+
+Plural entries are maps of CLDR plural categories (`zero`, `one`, `two`, `few`,
+`many`, `other`) to messages. Selection follows the active locale's plural
+rules, and `:count` is always available for interpolation:
+
+```php
+// lang/en/messages.php
+return [
+    'apples' => ['one' => ':count apple', 'other' => ':count apples'],
+];
+```
+
+```php
+Lingua::choice('messages.apples', 5); // "5 apples"
+```
+
+The React adapter exposes the same contract as `choice()` from
+`useTranslations()`. See the
+[translation sources guide](./docs/translations.md#pluralization) for the
+catalog shape, fallback rules, and both drivers.
+
 ## Locale Switching
 
 The package registers a locale-switch `POST` route (named
@@ -205,6 +227,7 @@ Lingua::supportedLocales();    // Get supported locales
 Lingua::translations();        // Get all translations
 Lingua::translationsFor(['common', 'validation']); // Get specific groups
 Lingua::translationGroup('auth'); // Get a single group
+Lingua::choice('messages.apples', 5); // Select a plural form for a count
 Lingua::availableGroups();     // List available groups
 Lingua::onMissingTranslation($callback); // Report unresolved keys (opt-in)
 Lingua::payload();             // Get the composed adapter payload

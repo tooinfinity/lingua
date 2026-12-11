@@ -80,6 +80,13 @@ own lookup semantics; the React adapter's `__()` helper returns string leaves
 only and returns the key for a non-string terminal value. Read the raw
 `translations` prop to consume lists or scalar values.
 
+Plural entries are part of that tree: a map of CLDR plural categories to
+messages travels unchanged through both drivers, so adapters receive the same
+definition. The React adapter selects the category with `Intl.PluralRules` and
+exposes it as `choice()` from `useTranslations()`. See the
+[translation sources guide](./translations.md#pluralization) for the catalog
+shape and selection rules.
+
 ## Consuming the payload
 
 Frontend adapters read the payload through Inertia's shared page props. The PHP

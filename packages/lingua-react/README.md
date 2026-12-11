@@ -19,6 +19,7 @@ React bindings for [Laravel Lingua](https://github.com/tooinfinity/lingua) - sea
   - [Missing keys and fallback behavior](#missing-keys-and-fallback-behavior)
   - [Missing translation diagnostics](#missing-translation-diagnostics)
 - [Interpolation](#interpolation)
+- [Pluralization](#pluralization)
 - [TypeScript](#typescript)
 - [Locale switching and RTL](#locale-switching-and-rtl)
 - [Troubleshooting and integration](#troubleshooting-and-integration)
@@ -277,15 +278,70 @@ __('price: :p', { p: 9.99 }); // "price: 9.99"
 
 ---
 
+## Pluralization
+
+Lingua plural entries are maps of CLDR plural categories to messages. The PHP
+package owns the catalog shape and the category-selection rules; the adapter
+only applies them with the active locale from the shared payload:
+
+```php
+// lang/en/messages.php (PHP package side)
+return [
+    'apples' => ['one' => ':count apple', 'other' => ':count apples'],
+];
+```
+
+```tsx
+import { useTranslations } from '@tooinfinity/lingua-react';
+
+function Basket() {
+  const { choice } = useTranslations();
+
+  return (
+    <span>
+      {choice('messages.apples', 5)}            {/* "5 apples" */}
+      {choice('messages.items', 3, { name: 'Jane' })} {/* "3 items for Jane" */}
+    </span>
+  );
+}
+```
+
+### Category selection
+
+- Categories are `zero`, `one`, `two`, `few`, `many`, and `other`.
+- The adapter selects the category with `Intl.PluralRules` and the payload
+locale, so a locale switch selects new forms on the next render. Locale codes
+with underscores (`zh_Hant_TW`) are converted to BCP-47 before use; an unknown
+locale falls back to English rules.
+- When the selected category is missing, the adapter uses `other`; when `other`
+is also missing, it uses the first defined category in canonical order. The PHP
+package applies the identical fallback.
+- `:count` is always available, and other values use the same `:placeholder`
+interpolation as `__()`.
+- A missing key, or a value that is not a plural map, returns the key unchanged
+and is offered to the opt-in diagnostics. `choice()` never throws during render.
+- `__()` is unchanged: for a plural map it returns the key, because the resolved
+value is not a string.
+
+Both packages test the same shared fixture, so one definition and count produce
+the same string in PHP and React. See the [Laravel Lingua pluralization
+docs](https://github.com/tooinfinity/lingua/blob/main/docs/translations.md#pluralization)
+for the canonical catalog shape.
+
+---
+
 ## TypeScript
 
 All public types are exported from the package:
 
 ```tsx
 import type {
+  ChoiceFunction,
   LinguaProps,
   LinguaPageProps,
   MissingTranslationInfo,
+  PluralCategory,
+  PluralForms,
   TranslateFunction,
   TranslationValue,
   UseTranslationsOptions,
@@ -499,8 +555,8 @@ Do not call the locale-switch endpoint from within `useTranslations()` or during
 | Registering the locale-switch route and prefix | Laravel Lingua (backend) |
 | Validating and storing the active locale | Laravel Lingua (backend) |
 | Sharing the `lingua` payload via Inertia props | Laravel Lingua (backend) |
-| Reading `props.lingua` and exposing `__`, `locale`, `locales`, `direction`, `isRtl`, `localeSwitchEndpoint`, `translations` | `@tooinfinity/lingua-react` |
-| Key lookup, placeholder interpolation, missing-key fallback | `@tooinfinity/lingua-react` |
+| Reading `props.lingua` and exposing `__`, `choice`, `locale`, `locales`, `direction`, `isRtl`, `localeSwitchEndpoint`, `translations` | `@tooinfinity/lingua-react` |
+| Key lookup, placeholder interpolation, plural form selection, missing-key fallback | `@tooinfinity/lingua-react` |
 | Triggering the locale switch from UI (e.g. `router.post`) | Your application |
 
 The adapter does not fetch translations, validate locales, or define routes. For backend configuration and translation loading, refer to the [Laravel Lingua documentation](https://github.com/tooinfinity/lingua).
@@ -514,7 +570,7 @@ The adapter does not fetch translations, validate locales, or define routes. For
 #### `useTranslations(options?)`
 
 ```tsx
-const { __, locale, locales, direction, isRtl, localeSwitchEndpoint, translations } = useTranslations();
+const { __, choice, locale, locales, direction, isRtl, localeSwitchEndpoint, translations } = useTranslations();
 
 // With opt-in missing translation diagnostics
 useTranslations({ warnOnMissing: true, onMissingTranslation: ({ key, locale }) => {} });
@@ -525,6 +581,7 @@ Reads the `lingua` payload from Inertia page props and returns:
 | Return | Type | Description | Default when `lingua` absent |
 |--------|------|-------------|------------------------------|
 | `__` | `(key, replacements?) => string` | Translation function | returns the key unchanged |
+| `choice` | `(key, count, replacements?) => string` | Plural form for a count, using the active locale's rules | returns the key unchanged |
 | `locale` | `string` | Current locale | `'en'` |
 | `locales` | `string[]` | Available locales | `['en']` |
 | `direction` | `'ltr' \| 'rtl'` | Text direction | `'ltr'` |
@@ -540,6 +597,9 @@ Reads the `lingua` payload from Inertia page props and returns:
 | `LinguaPageProps` | interface | Inertia page-props wrapper (`{ lingua, ... }`) |
 | `TranslationValue` | type | Recursive JSON-compatible value: string, number, boolean, `null`, list, or map |
 | `TranslateFunction` | type | `(key, replacements?) => string` |
+| `ChoiceFunction` | type | `(key, count, replacements?) => string` |
+| `PluralCategory` | type | `'zero' \| 'one' \| 'two' \| 'few' \| 'many' \| 'other'` |
+| `PluralForms` | type | `Partial<Record<PluralCategory, string>>` plural catalog map |
 | `UseTranslationsReturn` | interface | Return type of `useTranslations()` |
 | `MissingTranslationInfo` | interface | Unresolved key report: `{ key, locale }` |
 | `UseTranslationsOptions` | interface | Opt-in diagnostics: `warnOnMissing`, `onMissingTranslation` |
