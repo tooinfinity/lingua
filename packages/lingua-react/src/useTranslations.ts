@@ -7,6 +7,8 @@ import type {
   PluralForms,
   TranslateFunction,
   TranslationValue,
+  TypedChoiceFunction,
+  TypedTranslateFunction,
   UseTranslationsOptions,
 } from './types';
 
@@ -190,13 +192,28 @@ function isProductionEnvironment(): boolean {
 }
 
 /**
- * Hook return type for useTranslations
+ * Hook return type for useTranslations. Pass the generated catalog type as the
+ * generic parameter to get a typed `__`; the default keeps the untyped
+ * `TranslateFunction` for existing consumers.
  */
-export interface UseTranslationsReturn {
-  /** Translation function - uses Laravel's __ convention */
-  __: TranslateFunction;
-  /** Plural lookup using the active locale's plural rules */
-  choice: ChoiceFunction;
+export interface UseTranslationsReturn<Messages extends object | undefined = undefined> {
+  /**
+   * Translation function - uses Laravel's __ convention. When a generated catalog
+   * type is supplied through the hook generic, string keys and their
+   * placeholders are checked at compile time. Plural keys are rejected because
+   * `__()` returns the key for them; use `choice()` instead.
+   */
+  __: Messages extends undefined
+    ? TranslateFunction
+    : TypedTranslateFunction<Extract<Messages, object>>;
+  /**
+   * Plural lookup using the active locale's plural rules. With a generated
+   * catalog type, only plural keys are accepted and their non-count
+   * placeholders are checked at compile time.
+   */
+  choice: Messages extends undefined
+    ? ChoiceFunction
+    : TypedChoiceFunction<Extract<Messages, object>>;
   /** Current locale */
   locale: string;
   /** List of supported locales */
@@ -238,10 +255,19 @@ export interface UseTranslationsReturn {
  *   onMissingTranslation: ({ key, locale }) => report(key, locale),
  * });
  * ```
+ *
+ * Applications that generate definitions with `php artisan lingua:types` can
+ * opt into compile-time key and placeholder checks with the catalog generic:
+ *
+ * ```tsx
+ * import type { TranslationMessages } from '@/lingua-types';
+ *
+ * const { __, choice } = useTranslations<TranslationMessages>();
+ * ```
  */
-export function useTranslations(
+export function useTranslations<Messages extends object | undefined = undefined>(
   options: UseTranslationsOptions = {}
-): UseTranslationsReturn {
+): UseTranslationsReturn<Messages> {
   const { props } = usePage<{ lingua?: LinguaProps; [key: string]: unknown }>();
   const lingua = props.lingua;
 
@@ -355,8 +381,8 @@ export function useTranslations(
   );
 
   return {
-    __,
-    choice,
+    __: __ as unknown as UseTranslationsReturn<Messages>['__'],
+    choice: choice as unknown as UseTranslationsReturn<Messages>['choice'],
     locale,
     locales: lingua?.locales ?? ['en'],
     direction: lingua?.direction ?? 'ltr',

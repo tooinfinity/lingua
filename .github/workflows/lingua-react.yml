@@ -23,6 +23,7 @@ jobs:
         run: |
           cmp tests/Fixtures/lingua-contract.json packages/lingua-react/tests/fixtures/lingua-contract.json
           cmp tests/Fixtures/lingua-plural-contract.json packages/lingua-react/tests/fixtures/lingua-plural-contract.json
+          cmp tests/Fixtures/types/lingua-types.generated.ts packages/lingua-react/tests/fixtures/lingua-types.generated.ts
 
   test:
     name: Test & build (Node ${{ matrix.node-version }} / Inertia ${{ matrix.inertia-version }} / React ${{ matrix.react-version }})

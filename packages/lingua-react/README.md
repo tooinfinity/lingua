@@ -436,8 +436,54 @@ if (typeof node === 'object' && node !== null && !Array.isArray(node)) {
 ### What TypeScript does and does not guarantee
 
 - `TranslationValue` models JSON-compatible payload values, but `__()` returns a string only. If its resolved terminal value is not a string, it returns the key unchanged; use `translations` directly to inspect numbers, booleans, `null`, lists, or maps.
-- TypeScript **cannot** verify that a particular key exists in the translations object, because translations are loaded at runtime from the Laravel payload. `__('messages.welcome')` type-checks even if `messages.welcome` is missing from the backend payload; at runtime the key itself is returned as the fallback.
-- Do not rely on the type system for compile-time key validation. Treat keys as runtime strings.
+- Without generated catalog types, TypeScript **cannot** verify that a particular key exists in the translations object, because translations are loaded at runtime from the Laravel payload. `__('messages.welcome')` type-checks even if `messages.welcome` is missing from the backend payload; at runtime the key itself is returned as the fallback.
+- Do not rely on the type system for compile-time key validation unless you opt into generated catalog types (below).
+
+### Generated catalog types (opt-in)
+
+Run the Laravel core command to generate definitions from your reference locale:
+
+```bash
+php artisan lingua:types
+```
+
+The command writes `resources/js/lingua-types.ts` by default and exports a
+`TranslationMessages` interface. Pass that interface to the hook generic to check
+keys and placeholders at compile time:
+
+```tsx
+import { useTranslations } from '@tooinfinity/lingua-react';
+import type { TranslationMessages } from '@/lingua-types';
+
+const { __, choice } = useTranslations<TranslationMessages>();
+
+__('messages.greeting', { name: 'Ada' });     // valid
+__('messages.welcome');                       // valid
+__('messages.greeting', { username: 'Ada' }); // TypeScript error
+__('messages.greeting');                      // TypeScript error
+__('messages.missing');                       // TypeScript error
+__('messages.apples');                        // TypeScript error: use choice()
+
+choice('messages.apples', 2);                 // valid
+choice('messages.items', 3, { name: 'Ada' }); // valid when items uses :name
+choice('messages.welcome', 1);                // TypeScript error: not a plural key
+```
+
+- Placeholder names are inferred from the literal message type. `:name`,
+  `:Name`, and `:NAME` all require `name`.
+- Placeholder values are required when present, and unknown replacement names
+  are rejected.
+- A message without placeholders accepts no replacements argument.
+- Plural entries are generated as object maps, so `__()` rejects them and
+  `choice()` accepts them. `choice()` always injects `:count`, so `count` is not
+  a replacement name.
+- Calling `useTranslations()` without the generic returns the existing untyped
+  `TranslateFunction`, so current code is source-compatible.
+- The adapter only consumes the generated types. It does not parse catalogs or
+  regenerate types, and generation stays optional at runtime.
+
+Generation rules, `--check` mode, and driver-specific key semantics are covered
+in the [type generation guide](https://github.com/tooinfinity/lingua/blob/main/docs/type-generation.md).
 
 ---
 

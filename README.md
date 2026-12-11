@@ -104,6 +104,7 @@ Detailed guides live in [`docs/`](./docs):
 | [Translation sources and loading](./docs/translations.md) | PHP/JSON formats, drivers, eager vs lazy loading, group APIs |
 | [Inertia integration and frontend contract](./docs/inertia.md) | Shared page-prop payload, locale switching, lazy loading |
 | [Operational guidance](./docs/operations.md) | Troubleshooting, security constraints, upgrade notes |
+| [Type-safe translation definitions](./docs/type-generation.md) | Generating TypeScript types and typed React consumption |
 
 ## Architecture
 
