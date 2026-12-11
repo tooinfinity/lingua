@@ -203,6 +203,58 @@ current-locale file. JSON arrays retain their existing recursive, index-based
 merge behavior, so shorter or empty arrays do not remove trailing fallback
 items.
 
+## Missing translation diagnostics
+
+Diagnostics for unresolved keys are opt-in and off by default. When enabled,
+Lingua reports translation keys that stay unresolved after Laravel's normal
+lookup and fallback behavior:
+
+```php
+// config/lingua.php
+'diagnostics' => [
+    'enabled' => true,
+    'log' => false, // true = default channel, or a channel name
+],
+```
+
+Lingua hooks Laravel's translator, so every `__()` call is covered, including
+Blade views, controllers, and validation messages. A key resolved from the
+current locale or from the fallback locale is never reported, and a missing key
+still returns the requested key unchanged.
+
+Register a callback at runtime when you need custom handling. The callback
+receives the key, the requested locale, and the translation group when the key
+has one:
+
+```php
+use TooInfinity\Lingua\Facades\Lingua;
+
+Lingua::onMissingTranslation(function (string $key, string $locale, ?string $group): void {
+    report_unresolved_translation($key, $locale, $group);
+});
+```
+
+The group is the first segment of a dotted key (`messages.welcome` →
+`messages`). Namespaced keys keep their namespace
+(`vendor::messages.welcome` → `vendor::messages`), and flat JSON keys used as
+lines have no group (`null`).
+
+Lingua wraps a missing-key callback the application already registered with
+Laravel's translator, so it keeps working: Lingua reports the key, then returns
+that callback's result. Register the application callback before Lingua boots
+(for example in a service provider listed earlier in `bootstrap/providers.php`).
+A callback registered after Lingua boots replaces the diagnostics hook, so
+reports stop; remove the later registration if you need both.
+
+Reports are deduplicated per locale and key for the current request lifecycle,
+so one request reports the same key once. A locale change reports the key again
+for the new locale. Reports never include interpolation values.
+
+Set `diagnostics.log` to `true` to write reports to the default log channel, or
+to a channel name to use that channel. Each entry contains the key, locale, and
+group. The React adapter keeps its own, independently configured diagnostics;
+see the [React README](../packages/lingua-react/README.md#missing-translation-diagnostics).
+
 ## Available groups
 
 `Lingua::availableGroups()` returns the sorted, deduplicated union of PHP group

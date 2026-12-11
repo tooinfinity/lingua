@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 ### Added
 
+- **Opt-in missing translation diagnostics** - Added `lingua.diagnostics.enabled` and `lingua.diagnostics.log` plus `Lingua::onMissingTranslation()` to report translation keys that stay unresolved after lookup and default-locale fallback (#105). Reports include the key, locale, and translation group, are deduplicated per request and locale, never include interpolation values, and stay disabled by default. Diagnostics hook Laravel's translator, so existing `__()` return behavior is unchanged, and a missing-key callback the application already registered keeps working.
 - **PHP 8.5 CI coverage** - Extended the compatibility matrix to test PHP 8.5 across supported Laravel/Inertia stacks, operating systems, and dependency preferences (#65).
 - **Provider boot-time configuration coverage** - Verify route enablement, prefix, custom controller, route middleware, and middleware-group registration against the router after a fresh provider boot (#60).
 - **Inertia response integration coverage** - Added a real Inertia response test for serialized Lingua shared props, locale switching, and partial reloads (#55).

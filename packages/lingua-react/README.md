@@ -17,6 +17,7 @@ React bindings for [Laravel Lingua](https://github.com/tooinfinity/lingua) - sea
   - [Namespaces and translation groups](#namespaces-and-translation-groups)
   - [Flat JSON keys containing dots](#flat-json-keys-containing-dots)
   - [Missing keys and fallback behavior](#missing-keys-and-fallback-behavior)
+  - [Missing translation diagnostics](#missing-translation-diagnostics)
 - [Interpolation](#interpolation)
 - [TypeScript](#typescript)
 - [Locale switching and RTL](#locale-switching-and-rtl)
@@ -199,6 +200,30 @@ If the Laravel payload is absent entirely, `useTranslations()` returns safe defa
 | `isRtl` | `false` |
 | `translations` | `{}` |
 
+### Missing translation diagnostics
+
+Diagnostics for unresolved keys are opt-in and off by default. Pass options to
+`useTranslations()`:
+
+```tsx
+const { __ } = useTranslations({
+  warnOnMissing: true,
+  onMissingTranslation: ({ key, locale }) => report(key, locale),
+});
+```
+
+| Option | Default | Behavior |
+|--------|---------|----------|
+| `warnOnMissing` | `false` | Emits one `console.warn` per unresolved key and locale. Production builds never emit these warnings. |
+| `onMissingTranslation` | none | Called once per unresolved key and locale. Adds no console output. |
+
+- A key is unresolved when `__()` falls back to returning the key. This includes values that resolve to a non-string terminal value, such as numbers, booleans, `null`, lists, and maps.
+- Reports contain the key and the active locale only. Interpolation values are never included.
+- Repeated lookups of the same key and locale are reported once per hook instance. After a locale switch, the key is reported again for the new locale.
+- The return behavior is unchanged: `__()` still returns the key for unresolved keys.
+- The adapter does not resolve fallback locales itself; the PHP package sends the resolved payload.
+- These options do not enable the PHP package's diagnostics. Configure each runtime separately; see [Missing translation diagnostics](https://github.com/tooinfinity/lingua/blob/main/docs/translations.md#missing-translation-diagnostics).
+
 ---
 
 ## Interpolation
@@ -260,8 +285,10 @@ All public types are exported from the package:
 import type {
   LinguaProps,
   LinguaPageProps,
+  MissingTranslationInfo,
   TranslateFunction,
   TranslationValue,
+  UseTranslationsOptions,
   UseTranslationsReturn,
 } from '@tooinfinity/lingua-react';
 ```
@@ -484,10 +511,13 @@ The adapter does not fetch translations, validate locales, or define routes. For
 
 ### Hooks
 
-#### `useTranslations()`
+#### `useTranslations(options?)`
 
 ```tsx
 const { __, locale, locales, direction, isRtl, localeSwitchEndpoint, translations } = useTranslations();
+
+// With opt-in missing translation diagnostics
+useTranslations({ warnOnMissing: true, onMissingTranslation: ({ key, locale }) => {} });
 ```
 
 Reads the `lingua` payload from Inertia page props and returns:
@@ -511,6 +541,8 @@ Reads the `lingua` payload from Inertia page props and returns:
 | `TranslationValue` | type | Recursive JSON-compatible value: string, number, boolean, `null`, list, or map |
 | `TranslateFunction` | type | `(key, replacements?) => string` |
 | `UseTranslationsReturn` | interface | Return type of `useTranslations()` |
+| `MissingTranslationInfo` | interface | Unresolved key report: `{ key, locale }` |
+| `UseTranslationsOptions` | interface | Opt-in diagnostics: `warnOnMissing`, `onMissingTranslation` |
 
 ---
 

@@ -16,6 +16,7 @@ use TooInfinity\Lingua\Contracts\LocaleResolverInterface;
 use TooInfinity\Lingua\Exceptions\InvalidTranslationGroupException;
 use TooInfinity\Lingua\Exceptions\MalformedTranslationFileException;
 use TooInfinity\Lingua\Exceptions\UnsupportedLocaleException;
+use TooInfinity\Lingua\Support\Diagnostics\MissingTranslationDiagnostics;
 use TooInfinity\Lingua\Support\Resolvers\AcceptLanguageResolver;
 use TooInfinity\Lingua\Support\Resolvers\CookieResolver;
 use TooInfinity\Lingua\Support\Resolvers\SessionResolver;
@@ -273,6 +274,23 @@ final readonly class Lingua
         sort($groups);
 
         return $groups;
+    }
+
+    /**
+     * Register a callback for translation keys that remain unresolved.
+     *
+     * Reports are emitted only when `lingua.diagnostics.enabled` is `true`.
+     * Each key is reported once per locale for the current request lifecycle,
+     * and a report never includes interpolation values.
+     *
+     * @param  callable(string $key, string $locale, string|null $group): void  $callback
+     */
+    public function onMissingTranslation(callable $callback): void
+    {
+        /** @var MissingTranslationDiagnostics $diagnostics */
+        $diagnostics = $this->app->make(MissingTranslationDiagnostics::class);
+
+        $diagnostics->onMissingTranslation($callback);
     }
 
     /**

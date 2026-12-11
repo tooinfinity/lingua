@@ -1,6 +1,11 @@
 import { usePage } from '@inertiajs/react';
-import { useCallback, useMemo } from 'react';
-import type { LinguaProps, TranslateFunction, TranslationValue } from './types';
+import { useCallback, useMemo, useRef } from 'react';
+import type {
+  LinguaProps,
+  TranslateFunction,
+  TranslationValue,
+  UseTranslationsOptions,
+} from './types';
 
 /**
  * Resolve a dot-separated key by traversing nested objects. This keeps grouped
@@ -91,6 +96,17 @@ export function applyReplacements(
 }
 
 /**
+ * Detect a production build so diagnostics never add console noise there.
+ */
+function isProductionEnvironment(): boolean {
+  return (
+    typeof process !== 'undefined' &&
+    typeof process.env !== 'undefined' &&
+    process.env.NODE_ENV === 'production'
+  );
+}
+
+/**
  * Hook return type for useTranslations
  */
 export interface UseTranslationsReturn {
@@ -126,16 +142,55 @@ export interface UseTranslationsReturn {
  *   );
  * }
  * ```
+ *
+ * Missing translation diagnostics are opt-in and independent from the PHP
+ * package's diagnostics:
+ *
+ * ```tsx
+ * useTranslations({
+ *   warnOnMissing: true,
+ *   onMissingTranslation: ({ key, locale }) => report(key, locale),
+ * });
+ * ```
  */
-export function useTranslations(): UseTranslationsReturn {
+export function useTranslations(
+  options: UseTranslationsOptions = {}
+): UseTranslationsReturn {
   const { props } = usePage<{ lingua?: LinguaProps; [key: string]: unknown }>();
   const lingua = props.lingua;
+
+  const locale = lingua?.locale ?? 'en';
 
   // Memoize translations to prevent unnecessary re-renders
   const translations = useMemo(
     () => lingua?.translations ?? {},
     [lingua?.translations]
   );
+
+  // Keys already reported by this hook instance. The locale is part of the
+  // signature, so a locale switch can report the same key again.
+  const reported = useRef<Set<string>>(new Set());
+  const diagnostics = useRef(options);
+  diagnostics.current = options;
+
+  const reportMissing = useCallback((key: string, activeLocale: string): void => {
+    const signature = `${activeLocale}\u0000${key}`;
+
+    if (reported.current.has(signature)) return;
+
+    reported.current.add(signature);
+
+    const { warnOnMissing = false, onMissingTranslation } = diagnostics.current;
+
+    // Reports never include interpolation values.
+    if (warnOnMissing && !isProductionEnvironment()) {
+      console.warn(
+        `Lingua: missing translation key "${key}" for locale "${activeLocale}".`
+      );
+    }
+
+    onMissingTranslation?.({ key, locale: activeLocale });
+  }, []);
 
   /**
    * Translation function that supports:
@@ -160,8 +215,13 @@ export function useTranslations(): UseTranslationsReturn {
           ? translations[key]
           : resolveNested(translations, key.split('.'));
 
-      // Return the key if translation not found or not a string
-      if (typeof value !== 'string') return key;
+      // Return the key if translation not found or not a string, reporting it
+      // when diagnostics are enabled.
+      if (typeof value !== 'string') {
+        reportMissing(key, locale);
+
+        return key;
+      }
 
       // Apply Laravel-style :placeholder replacements
       if (replacements) {
@@ -170,12 +230,12 @@ export function useTranslations(): UseTranslationsReturn {
 
       return value;
     },
-    [translations]
+    [translations, locale, reportMissing]
   );
 
   return {
     __,
-    locale: lingua?.locale ?? 'en',
+    locale,
     locales: lingua?.locales ?? ['en'],
     direction: lingua?.direction ?? 'ltr',
     isRtl: lingua?.isRtl ?? false,

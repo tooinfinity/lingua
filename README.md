@@ -206,6 +206,7 @@ Lingua::translations();        // Get all translations
 Lingua::translationsFor(['common', 'validation']); // Get specific groups
 Lingua::translationGroup('auth'); // Get a single group
 Lingua::availableGroups();     // List available groups
+Lingua::onMissingTranslation($callback); // Report unresolved keys (opt-in)
 Lingua::payload();             // Get the composed adapter payload
 Lingua::isRtl();               // Is the current locale RTL?
 Lingua::getDirection();        // 'ltr' or 'rtl'

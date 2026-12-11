@@ -116,6 +116,27 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Missing Translation Diagnostics
+    |--------------------------------------------------------------------------
+    |
+    | Opt-in diagnostics for translation keys that remain unresolved after
+    | Laravel's normal lookup and fallback behavior. Disabled by default.
+    |
+    | - 'enabled': report unresolved keys from the `translator` service, which
+    |   backs Laravel's `__()` helper. Reports never include interpolation
+    |   values.
+    | - 'log': false disables logging, true logs to the default channel, and a
+    |   string logs to that channel name. Callbacks are registered at runtime
+    |   with `Lingua::onMissingTranslation()`.
+    |
+    */
+    'diagnostics' => [
+        'enabled' => false,
+        'log' => false,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | RTL (Right-to-Left) Locales
     |--------------------------------------------------------------------------
     |
