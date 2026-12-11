@@ -63,6 +63,16 @@ it('follows the active locale plural rules', function (): void {
         ->and($this->lingua->choice('messages.apples', 0, locale: 'ar'))->toBe('لا تفاح');
 });
 
+it('normalizes an explicitly supplied locale before loading translations', function (): void {
+    config(['lingua.locales' => ['en', 'zh-Hant-TW']]);
+    ($this->writePhpTranslations)('zh_Hant_TW', [
+        'items' => ['other' => ':count 個'],
+    ]);
+
+    expect($this->lingua->choice('messages.items', 2, locale: 'zh-Hant-TW'))->toBe('2 個')
+        ->and($this->lingua->choice('messages.items', 2, locale: 'ZH-hant-tw'))->toBe('2 個');
+});
+
 it('falls back to the default locale catalog entries across categories', function (): void {
     ($this->writePhpTranslations)('en', [
         'apples' => ['one' => ':count apple', 'other' => ':count apples'],
@@ -160,6 +170,13 @@ it('throws for a plural definition that is empty', function (): void {
     ($this->writePhpTranslations)('en', ['apples' => []]);
 
     expect(fn (): string => $this->lingua->choice('messages.apples', 1))
+        ->toThrow(InvalidPluralDefinitionException::class, 'Expected a non-empty map of plural categories.');
+});
+
+it('throws for a plural definition that exists with a null value', function (): void {
+    ($this->writePhpTranslations)('en', ['items' => null]);
+
+    expect(fn (): string => $this->lingua->choice('messages.items', 1))
         ->toThrow(InvalidPluralDefinitionException::class, 'Expected a non-empty map of plural categories.');
 });
 

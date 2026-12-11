@@ -278,7 +278,9 @@ final readonly class Lingua
      */
     public function choice(string $key, int|float $count, array $replace = [], ?string $locale = null): string
     {
-        return $this->pluralTranslator->choice($key, $count, $replace, $locale ?? $this->getLocale());
+        $normalizedLocale = $this->normalizeLocale($locale ?? $this->getLocale());
+
+        return $this->pluralTranslator->choice($key, $count, $replace, $normalizedLocale);
     }
 
     /**

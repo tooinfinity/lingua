@@ -35,9 +35,9 @@ final readonly class PluralTranslator
      */
     public function choice(string $key, int|float $count, array $replace, string $locale): string
     {
-        $definition = $this->lookup(($this->translationsResolver)($locale), $key);
+        [$found, $definition] = $this->lookup(($this->translationsResolver)($locale), $key);
 
-        if ($definition === null) {
+        if (! $found) {
             return $key;
         }
 
@@ -51,25 +51,29 @@ final readonly class PluralTranslator
     /**
      * Resolve a key by exact match first, then by dot-notation traversal.
      *
+     * The first element reports whether the key exists, so an existing `null`
+     * value is validated instead of being treated as a missing key.
+     *
      * @param  array<string, mixed>  $translations
+     * @return array{0: bool, 1: mixed}
      */
-    private function lookup(array $translations, string $key): mixed
+    private function lookup(array $translations, string $key): array
     {
         if (array_key_exists($key, $translations)) {
-            return $translations[$key];
+            return [true, $translations[$key]];
         }
 
         $value = $translations;
 
         foreach (explode('.', $key) as $segment) {
             if (! is_array($value) || ! array_key_exists($segment, $value)) {
-                return null;
+                return [false, null];
             }
 
             $value = $value[$segment];
         }
 
-        return $value;
+        return [true, $value];
     }
 
     /**
