@@ -22,6 +22,7 @@ jobs:
         uses: shivammathur/setup-php@a919ff576a94b0fd7ec15f090dd9cf16b76c2c0b # v2
         with:
           php-version: 8.4
+          extensions: intl
 
       - name: Install dependencies from the committed lock file
         run: composer install --no-interaction --prefer-dist --no-scripts
@@ -40,7 +41,7 @@ jobs:
         uses: shivammathur/setup-php@a919ff576a94b0fd7ec15f090dd9cf16b76c2c0b # v2
         with:
           php-version: 8.4
-          extensions: dom, mbstring, zip, fileinfo
+          extensions: dom, mbstring, zip, fileinfo, intl
           coverage: pcov
 
       - name: Get Composer cache directory
@@ -89,7 +90,7 @@ jobs:
         uses: shivammathur/setup-php@a919ff576a94b0fd7ec15f090dd9cf16b76c2c0b # v2
         with:
           php-version: ${{ matrix.php }}
-          extensions: dom, mbstring, zip, fileinfo
+          extensions: dom, mbstring, zip, fileinfo, intl
           coverage: pcov
 
       - name: Get Composer cache directory

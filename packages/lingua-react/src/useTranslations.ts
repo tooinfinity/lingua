@@ -1,11 +1,27 @@
 import { usePage } from '@inertiajs/react';
 import { useCallback, useMemo, useRef } from 'react';
 import type {
+  ChoiceFunction,
   LinguaProps,
+  PluralCategory,
+  PluralForms,
   TranslateFunction,
   TranslationValue,
   UseTranslationsOptions,
 } from './types';
+
+/**
+ * Every CLDR plural category in canonical documentation order. The PHP package
+ * uses the same names and order, so fallback selection is identical.
+ */
+const PLURAL_CATEGORIES: readonly PluralCategory[] = [
+  'zero',
+  'one',
+  'two',
+  'few',
+  'many',
+  'other',
+];
 
 /**
  * Resolve a dot-separated key by traversing nested objects. This keeps grouped
@@ -29,6 +45,73 @@ function resolveNested(
   }
 
   return value;
+}
+
+/**
+ * Resolve a translation key. An exact (flat dotted) key match wins so Laravel
+ * flat JSON files stay compatible; nested traversal is the fallback.
+ */
+function resolveTranslation(
+  translations: Record<string, TranslationValue>,
+  key: string
+): unknown {
+  return Object.prototype.hasOwnProperty.call(translations, key)
+    ? translations[key]
+    : resolveNested(translations, key.split('.'));
+}
+
+/**
+ * Check whether a resolved value is a plural catalog: a non-empty map of CLDR
+ * plural categories to strings, using the canonical PHP representation.
+ */
+function isPluralForms(value: unknown): value is PluralForms {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return false;
+  }
+
+  const entries = Object.entries(value);
+
+  if (entries.length === 0) return false;
+
+  return entries.every(
+    ([category, form]) =>
+      (PLURAL_CATEGORIES as readonly string[]).includes(category) &&
+      typeof form === 'string'
+  );
+}
+
+/**
+ * Select a form for a category, falling back to `other` and then to the first
+ * defined category in canonical order. Mirrors the PHP package.
+ */
+function selectPluralForm(
+  forms: PluralForms,
+  category: PluralCategory
+): string | undefined {
+  const selected = forms[category] ?? forms.other;
+
+  if (selected !== undefined) return selected;
+
+  for (const candidate of PLURAL_CATEGORIES) {
+    const form = forms[candidate];
+
+    if (form !== undefined) return form;
+  }
+
+  return undefined;
+}
+
+/**
+ * Build the plural rules for a locale. Lingua's canonical locales use
+ * underscores (`zh_Hant_TW`), while `Intl` requires BCP-47 hyphens. An unknown
+ * locale falls back to English rules instead of throwing during render.
+ */
+function createPluralRules(locale: string): Intl.PluralRules {
+  try {
+    return new Intl.PluralRules(locale.replace(/_/g, '-'));
+  } catch {
+    return new Intl.PluralRules('en');
+  }
 }
 
 /**
@@ -112,6 +195,8 @@ function isProductionEnvironment(): boolean {
 export interface UseTranslationsReturn {
   /** Translation function - uses Laravel's __ convention */
   __: TranslateFunction;
+  /** Plural lookup using the active locale's plural rules */
+  choice: ChoiceFunction;
   /** Current locale */
   locale: string;
   /** List of supported locales */
@@ -132,12 +217,13 @@ export interface UseTranslationsReturn {
  * @example
  * ```tsx
  * function MyComponent() {
- *   const { __, locale, locales, direction, isRtl } = useTranslations();
+ *   const { __, choice, locale, locales, direction, isRtl } = useTranslations();
  *   
  *   return (
  *     <div dir={direction}>
  *       <h1>{__('messages.welcome')}</h1>
  *       <p>{__('messages.greeting', { name: 'John' })}</p>
+ *       <p>{choice('messages.apples', 5)}</p>
  *     </div>
  *   );
  * }
@@ -166,6 +252,10 @@ export function useTranslations(
     () => lingua?.translations ?? {},
     [lingua?.translations]
   );
+
+  // Plural rules follow the active locale, so a locale change selects new forms
+  // without a stale memoized result.
+  const pluralRules = useMemo(() => createPluralRules(locale), [locale]);
 
   // Keys already reported by this hook instance. The locale is part of the
   // signature, so a locale switch can report the same key again.
@@ -210,10 +300,7 @@ export function useTranslations(
       // translation files stay compatible (e.g. { "auth.login": "Login" }). Only
       // fall back to dot-notation nested-path traversal for grouped PHP payloads
       // when there is no exact match.
-      const value: unknown =
-        Object.prototype.hasOwnProperty.call(translations, key)
-          ? translations[key]
-          : resolveNested(translations, key.split('.'));
+      const value: unknown = resolveTranslation(translations, key);
 
       // Return the key if translation not found or not a string, reporting it
       // when diagnostics are enabled.
@@ -233,8 +320,43 @@ export function useTranslations(
     [translations, locale, reportMissing]
   );
 
+  /**
+   * Plural lookup. The canonical definition is a map of CLDR plural categories
+   * to strings, as produced by the PHP package for both translation drivers.
+   * The active locale selects the category with `Intl.PluralRules`, and
+   * `:count` is always available for replacement. A missing key, or a value
+   * that is not a plural map, returns the key unchanged.
+   */
+  const choice = useCallback(
+    (
+      key: string,
+      count: number,
+      replacements?: Record<string, string | number>
+    ): string => {
+      const value = resolveTranslation(translations, key);
+
+      if (!isPluralForms(value)) {
+        reportMissing(key, locale);
+
+        return key;
+      }
+
+      const form = selectPluralForm(value, pluralRules.select(count));
+
+      if (form === undefined) {
+        reportMissing(key, locale);
+
+        return key;
+      }
+
+      return applyReplacements(form, { count, ...replacements });
+    },
+    [translations, locale, reportMissing, pluralRules]
+  );
+
   return {
     __,
+    choice,
     locale,
     locales: lingua?.locales ?? ['en'],
     direction: lingua?.direction ?? 'ltr',

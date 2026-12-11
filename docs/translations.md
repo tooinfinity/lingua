@@ -203,6 +203,95 @@ current-locale file. JSON arrays retain their existing recursive, index-based
 merge behavior, so shorter or empty arrays do not remove trailing fallback
 items.
 
+## Pluralization
+
+Lingua selects plural forms with the active locale's plural rules. The same
+catalog shape works with both drivers, and the PHP package and the React adapter
+turn one definition into the same string.
+
+| Surface | API |
+|---------|-----|
+| PHP | `Lingua::choice($key, $count, $replace = [], $locale = null)` |
+| React | `choice(key, count, replacements?)` from `useTranslations()` |
+
+### Canonical catalog form
+
+A plural entry is a map of CLDR plural category names to message strings. The
+category names are `zero`, `one`, `two`, `few`, `many`, and `other`:
+
+```php
+// lang/en/messages.php
+return [
+    'apples' => [
+        'one' => ':count apple',
+        'other' => ':count apples',
+    ],
+];
+
+// lang/ru/messages.php
+return [
+    'apples' => [
+        'one' => ':count яблоко',
+        'few' => ':count яблока',
+        'many' => ':count яблок',
+        'other' => ':count яблока',
+    ],
+];
+```
+
+The JSON driver uses the same nested map:
+
+```json
+// lang/en.json
+{
+  "messages": {
+    "apples": { "one": ":count apple", "other": ":count apples" }
+  }
+}
+```
+
+A definition may omit categories. It must be a non-empty map of known category
+names to strings; a list, a plain string, an unknown category name, or a
+non-string form is invalid.
+
+### Category selection
+
+- PHP uses ICU plural rules through `ext-intl`, so the result matches CLDR.
+Without `ext-intl` it can only use the English one/other rule, so enable the
+extension to get locale-specific categories.
+- The React adapter uses `Intl.PluralRules` with the payload locale.
+- Both use the same category names, so with `ext-intl` enabled the same
+definition and count produce the same string in PHP and React. The shared
+fixture `tests/Fixtures/lingua-plural-contract.json` verifies this parity.
+
+When the selected category is not defined, Lingua uses `other`. When `other` is
+also missing, it uses the first defined category in canonical order (`zero`,
+`one`, `two`, `few`, `many`, `other`). Plural entries fall back per category from
+the default locale, so a locale can define only the categories it changes.
+
+### Interpolation
+
+`:count` is always available, and other replacement values follow the same
+`:placeholder` rules as string translations, including the `:Name` and `:NAME`
+forms. An explicit `count` replacement value takes precedence over the injected
+count.
+
+```php
+Lingua::choice('messages.apples', 5);                    // "5 apples"
+Lingua::choice('messages.items', 3, ['name' => 'Jane']); // "3 items for Jane"
+```
+
+### Missing and invalid entries
+
+A missing key returns the key unchanged. A key whose value is not a valid plural
+map throws
+`TooInfinity\Lingua\Exceptions\InvalidPluralDefinitionException`, and the message
+names the key, the locale, and the expected shape. The React adapter never
+throws during render: a missing or invalid entry returns the key and is offered
+to its opt-in diagnostics. Existing string lookup stays unchanged: `__()`,
+`translations()`, and `translationGroup()` return the plural map as a nested
+array, and `__()` in the adapter returns the key for a plural map.
+
 ## Missing translation diagnostics
 
 Diagnostics for unresolved keys are opt-in and off by default. When enabled,

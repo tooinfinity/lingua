@@ -23,7 +23,7 @@ Instead, `CI` always runs and does the filtering itself:
 | Change | Package workflows that run |
 |--------|---------------------------|
 | `src/**`, `config/**`, `routes/**`, `resources/**`, `tests/**`, `composer.json`, `composer.lock`, or the PHP tooling files | `Tests` |
-| `packages/lingua-react/**` or `tests/Fixtures/lingua-contract.json` | `Lingua React` |
+| `packages/lingua-react/**` or `tests/Fixtures/lingua-*.json` | `Lingua React` |
 | `.github/workflows/**` | Both |
 | Anything else, such as documentation | Neither; the required check still passes |
 
@@ -66,7 +66,7 @@ Do not merge a pull request unless that check is green. If `audit` reports a pro
 
 | Job | Purpose |
 |-----|---------|
-| `contract-fixture` | Compares the adapter's test fixture with the canonical PHP fixture: `cmp tests/Fixtures/lingua-contract.json packages/lingua-react/tests/fixtures/lingua-contract.json`. The fixture stays owned by the PHP package, so a change to `tests/Fixtures/lingua-contract.json` also runs this workflow. |
+| `contract-fixture` | Compares the adapter's test fixtures with the canonical PHP fixtures: `cmp tests/Fixtures/lingua-contract.json packages/lingua-react/tests/fixtures/lingua-contract.json` and, for the shared plural contract, `cmp tests/Fixtures/lingua-plural-contract.json packages/lingua-react/tests/fixtures/lingua-plural-contract.json`. The fixtures stay owned by the PHP package, so a change to either `tests/Fixtures/lingua-*.json` file also runs this workflow. |
 | `test` | Installs from `package-lock.json` (`npm ci`), then runs `npm run typecheck`, `npm run test`, and `npm run build` on Node 20/22/24 across the Inertia 2 × React 18/19 and Inertia 3 × React 19 matrix. |
 | `package-validation` | Packs the tarball with `npm pack`, verifies the ESM runtime and declarations are present and no CJS bundle ships, then installs the tarball in a clean consumer and imports the package name. |
 | `audit` | Runs `npm audit --omit=dev` against the locked tree. |

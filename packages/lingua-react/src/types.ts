@@ -46,6 +46,31 @@ export interface LinguaPageProps {
 export type TranslateFunction = (key: string, replacements?: Record<string, string | number>) => string;
 
 /**
+ * The CLDR plural categories the PHP package uses for plural catalogs. The
+ * selection itself follows the active locale's plural rules and is produced by
+ * `Intl.PluralRules`, which returns these exact category names.
+ */
+export type PluralCategory = 'zero' | 'one' | 'two' | 'few' | 'many' | 'other';
+
+/**
+ * The canonical plural catalog form shared with the PHP package: a map of
+ * CLDR plural categories to message strings. A definition may omit categories,
+ * for example `{ one: ':count apple', other: ':count apples' }`.
+ */
+export type PluralForms = Partial<Record<PluralCategory, string>>;
+
+/**
+ * Plural lookup using the active locale's plural rules. The count is selected
+ * through `Intl.PluralRules`, `:count` is always available for replacement,
+ * and a missing or invalid key returns the key unchanged.
+ */
+export type ChoiceFunction = (
+  key: string,
+  count: number,
+  replacements?: Record<string, string | number>
+) => string;
+
+/**
  * A translation key that `__()` could not resolve to a string. Interpolation
  * values are never part of a report.
  */

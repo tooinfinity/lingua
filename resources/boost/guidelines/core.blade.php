@@ -40,6 +40,10 @@ Unless disabled with `lingua.routes.enabled`, the package registers `POST /local
 
 The `lingua` middleware is aliased and automatically appended to the configured middleware group (`web` by default). It resolves the request locale, sets Laravel's active locale, and lazily shares the `lingua` payload via Inertia. Applying it with group parameters (for example `lingua:common,validation`) shares those PHP groups; with no parameters it shares all translations. Locale metadata is shared even when no translations are selected. Disable automatic registration with `lingua.middleware.auto_register` if the host application needs to add the middleware itself.
 
+## Pluralization
+
+Plural entries in translation files are maps of CLDR plural categories to messages: `['apples' => ['one' => ':count apple', 'other' => ':count apples']]`. The same map shape works with the PHP and JSON drivers; for the JSON driver, nest it under its key. Select a form with `Lingua::choice($key, $count, $replace = [], $locale = null)`. Category selection uses ICU (`ext-intl`) and otherwise only the English one/other rule, `:count` is always available for replacement, and an undefined selected category falls back to `other` and then to the first defined category. A missing key returns the key unchanged; a value that is not a plural map raises `InvalidPluralDefinitionException`. String translation APIs are unchanged. The React adapter exposes the same contract as `choice()`.
+
 ## Frontend integration
 
 The React adapter is the separate `@tooinfinity/lingua-react` package, maintained in `packages/lingua-react` of the Lingua repository. Install it explicitly with `php artisan lingua:install --adapter=react` when using the supported React/Inertia adapter. It consumes the PHP package's shared `lingua` page prop; do not duplicate or reshape the payload contract in application code. See the installed package's `vendor/tooinfinity/lingua/docs/inertia.md` and the [React adapter documentation](https://github.com/tooinfinity/lingua/tree/main/packages/lingua-react#readme).
