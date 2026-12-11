@@ -40,7 +40,10 @@ The output has two exports:
 export interface TranslationMessages {
   "messages.welcome": "Welcome!";
   "messages.greeting": "Hello, :name!";
-  "messages.apples": ":count apple" | ":count apples";
+  "messages.apples": {
+    "one": ":count apple";
+    "other": ":count apples";
+  };
 }
 
 export type TranslationKey = keyof TranslationMessages;
@@ -67,7 +70,7 @@ payload, so the generated keys are the keys the frontend can resolve:
 | JSON `{"nested": {"deep": "x"}}` | `nested.deep` | Nested maps are traversed with dots. |
 | JSON `{"auth.login": "Login"}` | `auth.login` | A literal top-level key is matched exactly. |
 | JSON `{"auth": {"login": "Nested"}}` with a literal `"auth.login"` | `auth.login` → the literal value | An exact flat key wins over nested traversal, as at runtime. |
-| Plural map `['one' => ':count apple', 'other' => ':count apples']` | `messages.apples` with both forms as a union | The union keeps every form's placeholders available. |
+| Plural map `['one' => ':count apple', 'other' => ':count apples']` | `messages.apples` with an object map of category to literal message | `__()` rejects the key; `choice()` uses the forms and their placeholders. |
 
 Rules that follow the runtime lookup:
 
@@ -92,24 +95,34 @@ import { useTranslations } from '@tooinfinity/lingua-react';
 import type { TranslationMessages } from '@/lingua-types';
 
 function Welcome() {
-  const { __ } = useTranslations<TranslationMessages>();
+  const { __, choice } = useTranslations<TranslationMessages>();
 
   __('messages.greeting', { name: 'Ada' }); // valid
   __('messages.welcome');                   // valid
   __('messages.greeting', { username: 'Ada' }); // TypeScript error
   __('messages.greeting');                       // TypeScript error
   __('messages.missing');                        // TypeScript error
+  __('messages.apples');                         // TypeScript error: use choice()
+
+  choice('messages.apples', 2);                  // valid
+  choice('messages.items', 3, { name: 'Ada' });  // valid when items uses :name
+  choice('messages.welcome', 1);                 // TypeScript error: not a plural key
 }
 ```
 
 The adapter checks the catalog contract at compile time only:
 
-- The key must exist in `TranslationMessages`.
+- A string key for `__()`, or a plural key for `choice()`, must exist in
+  `TranslationMessages`.
+- `__()` rejects plural keys because it returns the key for them; `choice()`
+  rejects string keys.
 - Placeholder names come from the literal message type. `:name`, `:Name`, and
   `:NAME` all require `name`.
 - The replacements object is required when the message has placeholders, and
   unknown names are rejected.
 - A message without placeholders accepts no replacements argument.
+- `choice()` always injects `:count`, so `count` is not part of its
+  replacements type.
 
 The generated interface is a normal TypeScript interface, so you can extend it
 for keys that are shared at runtime but absent from the reference locale.

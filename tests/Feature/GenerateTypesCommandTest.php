@@ -54,7 +54,9 @@ it('generates deterministic definitions from the reference locale PHP catalog', 
         ->and($contents)->toContain('"messages.welcome": "Welcome!";')
         ->and($contents)->toContain('"messages.greeting": "Hello, :name!";')
         ->and($contents)->toContain('"messages.nested.deep": "Deep value";')
-        ->and($contents)->toContain('"messages.apples": ":count apple" | ":count apples";')
+        ->and($contents)->toContain('"messages.apples": {')
+        ->and($contents)->toContain('"one": ":count apple";')
+        ->and($contents)->toContain('"other": ":count apples";')
         ->and($contents)->toContain('export type TranslationKey = keyof TranslationMessages;');
 });
 
@@ -93,6 +95,27 @@ it('uses the configured output path when no option is given', function (): void 
     $this->artisan('lingua:types')->assertSuccessful();
 
     expect(File::exists(lang_path('configured.ts')))->toBeTrue();
+});
+
+it('matches the canonical generated fixture and its React copy', function (): void {
+    config([
+        'lingua.translation_driver' => 'php',
+        'lingua.default' => 'en',
+    ]);
+
+    File::copyDirectory(__DIR__.'/../Fixtures/types/catalog', lang_path());
+
+    $output = lang_path('generated.ts');
+
+    $this->artisan('lingua:types', ['--output' => $output])->assertSuccessful();
+
+    $normalize = static fn (string $contents): string => str_replace("\r\n", "\n", $contents);
+
+    $fixture = $normalize(File::get(__DIR__.'/../Fixtures/types/lingua-types.generated.ts'));
+    $reactFixture = $normalize(File::get(__DIR__.'/../../packages/lingua-react/tests/fixtures/lingua-types.generated.ts'));
+
+    expect($normalize(File::get($output)))->toBe($fixture)
+        ->and($reactFixture)->toBe($fixture);
 });
 
 describe('check mode', function (): void {

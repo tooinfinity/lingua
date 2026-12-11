@@ -15,7 +15,8 @@ namespace TooInfinity\Lingua\Support\Types;
  * - With the JSON driver, a top-level literal key that contains a dot wins over
  *   nested traversal, so it is emitted with its own value.
  * - Non-string leaves are not emitted because the adapters return the key for
- *   them. Plural maps are emitted as a union of their forms.
+ *   them. Plural maps are emitted as a map of CLDR category to literal message,
+ *   so the adapter can type `choice()` separately from `__()`.
  *
  * @internal
  */
@@ -28,7 +29,7 @@ final class TranslationTypeGenerator
 
     /**
      * @param  array<string, mixed>  $translations
-     * @return array<string, array<string>>
+     * @return array<string, string|array<string, string>>
      */
     public function generate(array $translations, bool $jsonDriver): array
     {
@@ -52,7 +53,7 @@ final class TranslationTypeGenerator
 
     /**
      * @param  array<array-key, mixed>  $values
-     * @param  array<string, array<string>>  $messages
+     * @param  array<string, string|array<string, string>>  $messages
      */
     private function flatten(array $values, string $prefix, int $depth, array &$messages): void
     {
@@ -70,7 +71,7 @@ final class TranslationTypeGenerator
             }
 
             if (is_string($value)) {
-                $this->addMessage($fullKey, [$value], $messages);
+                $this->addMessage($fullKey, $value, $messages);
 
                 continue;
             }
@@ -92,12 +93,12 @@ final class TranslationTypeGenerator
     }
 
     /**
-     * @param  array<string, array<string>>  $messages
+     * @param  array<string, string|array<string, string>>  $messages
      */
     private function addLiteral(string $key, mixed $value, array &$messages): void
     {
         if (is_string($value)) {
-            $this->addMessage($key, [$value], $messages);
+            $this->addMessage($key, $value, $messages);
 
             return;
         }
@@ -114,24 +115,24 @@ final class TranslationTypeGenerator
     }
 
     /**
-     * @param  array<string>  $forms
-     * @param  array<string, array<string>>  $messages
+     * @param  string|array<string, string>  $message
+     * @param  array<string, string|array<string, string>>  $messages
      */
-    private function addMessage(string $key, array $forms, array &$messages): void
+    private function addMessage(string $key, string|array $message, array &$messages): void
     {
         // An exact literal key wins over a nested path with the same spelling.
         if (array_key_exists($key, $messages)) {
             return;
         }
 
-        $messages[$key] = $forms;
+        $messages[$key] = $message;
     }
 
     /**
      * Return the forms of a plural catalog in canonical category order.
      *
      * @param  array<array-key, mixed>  $value
-     * @return array<string>|null
+     * @return array<string, string>|null
      */
     private function pluralForms(array $value): ?array
     {
@@ -150,7 +151,7 @@ final class TranslationTypeGenerator
                 return null;
             }
 
-            $forms[] = $value[$category];
+            $forms[$category] = $value[$category];
         }
 
         // A map with a key outside the CLDR set is not a plural catalog.

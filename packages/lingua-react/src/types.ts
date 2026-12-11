@@ -137,6 +137,48 @@ export type TranslateArguments<Message extends string> = [TranslationPlaceholder
   : [replacements: TranslateReplacements<Message>];
 
 /**
+ * Catalog keys whose value is a literal string. These are the keys `__()` can
+ * return; plural entries are excluded because `__()` returns the key for them.
+ */
+export type MessageKeys<Messages extends object> = {
+  [Key in keyof Messages]: Messages[Key] extends string ? Key : never;
+}[keyof Messages] & string;
+
+/**
+ * Catalog keys whose value is a plural map. These are the keys `choice()`
+ * accepts.
+ */
+export type PluralKeys<Messages extends object> = {
+  [Key in keyof Messages]: Messages[Key] extends PluralForms ? Key : never;
+}[keyof Messages] & string;
+
+/**
+ * Every literal form of a plural entry, used to infer its placeholders.
+ */
+type PluralMessageValues<Value> = Value extends Record<string, string>
+  ? Value[keyof Value]
+  : never;
+
+/**
+ * Replacement values for a plural entry, excluding `count` because `choice()`
+ * always injects it.
+ */
+export type ChoiceReplacements<Value> = Record<
+  Exclude<TranslationPlaceholders<PluralMessageValues<Value>>, 'count'>,
+  string | number
+>;
+
+/**
+ * The extra arguments for a typed `choice()` call: none when the plural forms
+ * only use `:count`, and a required replacements object otherwise.
+ */
+export type ChoiceArguments<Value> = [
+  Exclude<TranslationPlaceholders<PluralMessageValues<Value>>, 'count'>,
+] extends [never]
+  ? []
+  : [replacements: ChoiceReplacements<Value>];
+
+/**
  * Compile-time typed translate helper. `Messages` maps catalog keys to their
  * literal messages, for example the `TranslationMessages` interface generated
  * by `php artisan lingua:types`.
@@ -146,10 +188,23 @@ export type TranslateArguments<Message extends string> = [TranslationPlaceholder
  * __('greeting', { name: 'Ada' }); // checked against the catalog
  */
 export type TypedTranslateFunction<Messages extends object> = <
-  Key extends keyof Messages & string,
+  Key extends MessageKeys<Messages>,
 >(
   key: Key,
   ...args: TranslateArguments<Extract<Messages[Key], string>>
+) => string;
+
+/**
+ * Compile-time typed plural helper. Only keys whose catalog value is a plural
+ * map are accepted, and the replacement names come from the literal forms.
+ * `:count` is always injected, so it is not part of the replacements type.
+ */
+export type TypedChoiceFunction<Messages extends object> = <
+  Key extends PluralKeys<Messages>,
+>(
+  key: Key,
+  count: number,
+  ...args: ChoiceArguments<Messages[Key]>
 ) => string;
 
 /**

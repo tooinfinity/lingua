@@ -68,9 +68,10 @@ final class GenerateTypesCommand extends Command
     }
 
     /**
-     * Render the definitions file.
+     * Render the definitions file. Line endings are always LF so the output is
+     * identical on every operating system.
      *
-     * @param  array<string, array<string>>  $messages
+     * @param  array<string, string|array<string, string>>  $messages
      *
      * @throws JsonException
      */
@@ -83,12 +84,20 @@ final class GenerateTypesCommand extends Command
             'export interface TranslationMessages {',
         ];
 
-        foreach ($messages as $key => $forms) {
-            $lines[] = sprintf(
-                '  %s: %s;',
-                $this->literal($key),
-                implode(' | ', array_map($this->literal(...), $forms)),
-            );
+        foreach ($messages as $key => $message) {
+            if (is_string($message)) {
+                $lines[] = sprintf('  %s: %s;', $this->literal($key), $this->literal($message));
+
+                continue;
+            }
+
+            $lines[] = sprintf('  %s: {', $this->literal($key));
+
+            foreach ($message as $category => $form) {
+                $lines[] = sprintf('    %s: %s;', $this->literal($category), $this->literal($form));
+            }
+
+            $lines[] = '  };';
         }
 
         $lines[] = '}';
@@ -96,7 +105,7 @@ final class GenerateTypesCommand extends Command
         $lines[] = 'export type TranslationKey = keyof TranslationMessages;';
         $lines[] = '';
 
-        return implode(PHP_EOL, $lines);
+        return implode("\n", $lines);
     }
 
     /**
@@ -146,6 +155,15 @@ final class GenerateTypesCommand extends Command
             ? $option
             : $config->get('lingua.types.output', 'resources/js/lingua-types.ts');
 
-        return str_starts_with($path, DIRECTORY_SEPARATOR) ? $path : base_path($path);
+        return $this->isAbsolutePath($path) ? $path : base_path($path);
+    }
+
+    /**
+     * Detect absolute paths on Unix and Windows, including drive letters and
+     * UNC paths. DIRECTORY_SEPARATOR alone misses `C:\path` on Windows.
+     */
+    private function isAbsolutePath(string $path): bool
+    {
+        return preg_match('#^(?:[A-Za-z]:[\\\\/]|[\\\\/]{2}|/)#', $path) === 1;
     }
 }

@@ -7,6 +7,7 @@ import type {
   PluralForms,
   TranslateFunction,
   TranslationValue,
+  TypedChoiceFunction,
   TypedTranslateFunction,
   UseTranslationsOptions,
 } from './types';
@@ -198,14 +199,21 @@ function isProductionEnvironment(): boolean {
 export interface UseTranslationsReturn<Messages extends object | undefined = undefined> {
   /**
    * Translation function - uses Laravel's __ convention. When a generated catalog
-   * type is supplied through the hook generic, keys and placeholders are checked
-   * at compile time.
+   * type is supplied through the hook generic, string keys and their
+   * placeholders are checked at compile time. Plural keys are rejected because
+   * `__()` returns the key for them; use `choice()` instead.
    */
   __: Messages extends undefined
     ? TranslateFunction
     : TypedTranslateFunction<Extract<Messages, object>>;
-  /** Plural lookup using the active locale's plural rules */
-  choice: ChoiceFunction;
+  /**
+   * Plural lookup using the active locale's plural rules. With a generated
+   * catalog type, only plural keys are accepted and their non-count
+   * placeholders are checked at compile time.
+   */
+  choice: Messages extends undefined
+    ? ChoiceFunction
+    : TypedChoiceFunction<Extract<Messages, object>>;
   /** Current locale */
   locale: string;
   /** List of supported locales */
@@ -254,7 +262,7 @@ export interface UseTranslationsReturn<Messages extends object | undefined = und
  * ```tsx
  * import type { TranslationMessages } from '@/lingua-types';
  *
- * const { __ } = useTranslations<TranslationMessages>();
+ * const { __, choice } = useTranslations<TranslationMessages>();
  * ```
  */
 export function useTranslations<Messages extends object | undefined = undefined>(
@@ -374,7 +382,7 @@ export function useTranslations<Messages extends object | undefined = undefined>
 
   return {
     __: __ as unknown as UseTranslationsReturn<Messages>['__'],
-    choice,
+    choice: choice as unknown as UseTranslationsReturn<Messages>['choice'],
     locale,
     locales: lingua?.locales ?? ['en'],
     direction: lingua?.direction ?? 'ltr',

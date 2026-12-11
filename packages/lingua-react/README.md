@@ -455,13 +455,18 @@ keys and placeholders at compile time:
 import { useTranslations } from '@tooinfinity/lingua-react';
 import type { TranslationMessages } from '@/lingua-types';
 
-const { __ } = useTranslations<TranslationMessages>();
+const { __, choice } = useTranslations<TranslationMessages>();
 
 __('messages.greeting', { name: 'Ada' });     // valid
 __('messages.welcome');                       // valid
 __('messages.greeting', { username: 'Ada' }); // TypeScript error
 __('messages.greeting');                      // TypeScript error
 __('messages.missing');                       // TypeScript error
+__('messages.apples');                        // TypeScript error: use choice()
+
+choice('messages.apples', 2);                 // valid
+choice('messages.items', 3, { name: 'Ada' }); // valid when items uses :name
+choice('messages.welcome', 1);                // TypeScript error: not a plural key
 ```
 
 - Placeholder names are inferred from the literal message type. `:name`,
@@ -469,6 +474,9 @@ __('messages.missing');                       // TypeScript error
 - Placeholder values are required when present, and unknown replacement names
   are rejected.
 - A message without placeholders accepts no replacements argument.
+- Plural entries are generated as object maps, so `__()` rejects them and
+  `choice()` accepts them. `choice()` always injects `:count`, so `count` is not
+  a replacement name.
 - Calling `useTranslations()` without the generic returns the existing untyped
   `TranslateFunction`, so current code is source-compatible.
 - The adapter only consumes the generated types. It does not parse catalogs or

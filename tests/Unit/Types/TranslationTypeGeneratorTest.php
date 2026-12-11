@@ -13,15 +13,15 @@ it('emits dotted keys the PHP runtime can resolve', function (): void {
             'welcome' => 'Welcome!',
             'greeting' => 'Hello, :name!',
             'nested' => ['deep' => 'Deep value'],
-            'apples' => ['one' => ':count apple', 'other' => ':count apples'],
+            'apples' => ['other' => ':count apples', 'one' => ':count apple'],
         ],
         'auth' => ['login' => 'Login'],
     ], false))->toBe([
-        'auth.login' => ['Login'],
-        'messages.apples' => [':count apple', ':count apples'],
-        'messages.greeting' => ['Hello, :name!'],
-        'messages.nested.deep' => ['Deep value'],
-        'messages.welcome' => ['Welcome!'],
+        'auth.login' => 'Login',
+        'messages.apples' => ['one' => ':count apple', 'other' => ':count apples'],
+        'messages.greeting' => 'Hello, :name!',
+        'messages.nested.deep' => 'Deep value',
+        'messages.welcome' => 'Welcome!',
     ]);
 });
 
@@ -38,7 +38,7 @@ it('skips nested keys containing dots because traversal cannot reach them', func
             'optional' => null,
         ],
     ], false))->toBe([
-        'messages.welcome' => ['Welcome'],
+        'messages.welcome' => 'Welcome',
     ]);
 });
 
@@ -55,13 +55,13 @@ it('keeps literal dotted JSON keys and nested traversal with flat keys winning',
     ];
 
     expect($generator->generate($translations, true))->toBe([
-        'auth.login' => ['Flat login'],
-        'auth.logout' => ['Logout'],
-        'nested.deep' => ['Deep value'],
+        'auth.login' => 'Flat login',
+        'auth.logout' => 'Logout',
+        'nested.deep' => 'Deep value',
     ])->and($generator->generate($translations, false))->toBe([
-        'auth.login' => ['Nested login'],
-        'auth.logout' => ['Logout'],
-        'nested.deep' => ['Deep value'],
+        'auth.login' => 'Nested login',
+        'auth.logout' => 'Logout',
+        'nested.deep' => 'Deep value',
     ]);
 });
 
@@ -73,8 +73,8 @@ it('rejects maps with unknown plural categories', function (): void {
             'apples' => ['one' => ':count apple', 'invalid' => ':count apples'],
         ],
     ], false))->toBe([
-        'messages.apples.invalid' => [':count apples'],
-        'messages.apples.one' => [':count apple'],
+        'messages.apples.invalid' => ':count apples',
+        'messages.apples.one' => ':count apple',
     ]);
 });
 
@@ -86,8 +86,8 @@ it('skips non-string literal keys and keeps partial plural maps traversable', fu
         'apples.forms' => ['one' => ':count apple', 'other' => ':count apples'],
         'section' => ['one' => 1, 'other' => 'Other'],
     ], true))->toBe([
-        'apples.forms' => [':count apple', ':count apples'],
-        'section.other' => ['Other'],
+        'apples.forms' => ['one' => ':count apple', 'other' => ':count apples'],
+        'section.other' => 'Other',
     ]);
 });
 
@@ -103,9 +103,9 @@ it('uses the shared payload fixture as a contract input', function (): void {
     $generator = new TranslationTypeGenerator;
 
     expect($generator->generate($translations, true))->toBe([
-        'auth.login' => ['تسجيل الدخول'],
-        'messages.greeting' => ['مرحباً :name'],
-        'messages.welcome' => ['مرحباً'],
-        'nested.group.deep' => ['قيمة عميقة'],
+        'auth.login' => 'تسجيل الدخول',
+        'messages.greeting' => 'مرحباً :name',
+        'messages.welcome' => 'مرحباً',
+        'nested.group.deep' => 'قيمة عميقة',
     ]);
 });

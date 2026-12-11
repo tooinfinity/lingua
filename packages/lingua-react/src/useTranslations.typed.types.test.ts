@@ -2,6 +2,7 @@ import { describe, expectTypeOf, it } from 'vitest';
 import type {
   TranslateFunction,
   TranslationPlaceholders,
+  TypedChoiceFunction,
   TypedTranslateFunction,
 } from './types';
 import type { UseTranslationsReturn } from './useTranslations';
@@ -14,13 +15,15 @@ interface TranslationMessages {
   welcome: ' Welcome ';
   status: ' Ready, :NAME';
   inbox: 'You have :count new messages from :sender';
-  apples: ':count apple' | ':count apples';
+  apples: { one: ':count apple'; other: ':count apples' };
+  items: { one: ':count item for :name'; other: ':count items for :name' };
   'messages.welcome': 'Welcome';
   'auth.login': 'Login';
   timestamp: 'Time: noon';
 }
 
 declare const __: TypedTranslateFunction<TranslationMessages>;
+declare const choice: TypedChoiceFunction<TranslationMessages>;
 
 // These functions are never called. They exist so the test project type-checks
 // every call and assertion in both directions.
@@ -29,15 +32,19 @@ const validCalls = (): void => {
   __('welcome');
   __('status', { name: 'Ada' });
   __('inbox', { count: 5, sender: 'Ada' });
-  __('apples', { count: 2 });
   __('messages.welcome');
   __('auth.login');
   __('timestamp');
+
+  choice('apples', 2);
+  choice('items', 3, { name: 'Ada' });
 };
 
 const invalidCalls = (): void => {
   // @ts-expect-error unknown translation key
   __('missing');
+  // @ts-expect-error plural entries are not string translations
+  __('apples');
   // @ts-expect-error replacements are required for a message with placeholders
   __('greeting');
   // @ts-expect-error unknown replacement name
@@ -48,6 +55,17 @@ const invalidCalls = (): void => {
   __('inbox', { count: 1 });
   // @ts-expect-error unknown replacement name
   __('inbox', { count: 1, sender: 'Ada', extra: true });
+
+  // @ts-expect-error string entries are not plural translations
+  choice('welcome', 1);
+  // @ts-expect-error unknown plural key
+  choice('missing', 1);
+  // @ts-expect-error replacements are required for a plural entry with :name
+  choice('items', 2);
+  // @ts-expect-error unknown replacement name
+  choice('items', 2, { username: 'Ada' });
+  // @ts-expect-error :count is injected and is not a replacement name
+  choice('apples', 2, { count: 2 });
 };
 
 describe('generated catalog types', function () {
@@ -69,6 +87,9 @@ describe('generated catalog types', function () {
   it('types the hook return for generated messages', function () {
     expectTypeOf<UseTranslationsReturn<TranslationMessages>['__']>().toEqualTypeOf<
       TypedTranslateFunction<TranslationMessages>
+    >();
+    expectTypeOf<UseTranslationsReturn<TranslationMessages>['choice']>().toEqualTypeOf<
+      TypedChoiceFunction<TranslationMessages>
     >();
   });
 
