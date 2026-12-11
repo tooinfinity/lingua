@@ -434,6 +434,26 @@ final readonly class Lingua
     }
 
     /**
+     * Resolve and validate the default locale, falling back to the application locale captured at startup.
+     *
+     * @throws BindingResolutionException
+     * @throws UnsupportedLocaleException When the effective default is not supported
+     */
+    public function getDefaultLocale(): string
+    {
+        /** @var ConfigRepository $config */
+        $config = $this->app->make(ConfigRepository::class);
+
+        /** @var string|null $default */
+        $default = $config->get('lingua.default');
+        $normalizedDefault = $this->normalizeLocale($default ?? $this->applicationDefaultLocale);
+
+        $this->validateLocale($normalizedDefault);
+
+        return $normalizedDefault;
+    }
+
+    /**
      * Load all translations for a specific locale using the configured driver.
      *
      * @return array<string, mixed>
@@ -575,26 +595,6 @@ final readonly class Lingua
         }
 
         return $resolvers;
-    }
-
-    /**
-     * Resolve and validate the default locale, falling back to the application locale captured at startup.
-     *
-     * @throws BindingResolutionException
-     * @throws UnsupportedLocaleException When the effective default is not supported
-     */
-    private function getDefaultLocale(): string
-    {
-        /** @var ConfigRepository $config */
-        $config = $this->app->make(ConfigRepository::class);
-
-        /** @var string|null $default */
-        $default = $config->get('lingua.default');
-        $normalizedDefault = $this->normalizeLocale($default ?? $this->applicationDefaultLocale);
-
-        $this->validateLocale($normalizedDefault);
-
-        return $normalizedDefault;
     }
 
     /**

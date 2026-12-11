@@ -116,6 +116,20 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | TypeScript Definitions
+    |--------------------------------------------------------------------------
+    |
+    | Default output path for `php artisan lingua:types`, relative to the
+    | application root. The command writes type-safe translation definitions
+    | from the reference (default) locale. Override it per run with --output.
+    |
+    */
+    'types' => [
+        'output' => 'resources/js/lingua-types.ts',
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Missing Translation Diagnostics
     |--------------------------------------------------------------------------
     |

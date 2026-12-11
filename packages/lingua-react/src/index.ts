@@ -10,7 +10,11 @@ export type {
   MissingTranslationInfo,
   PluralCategory,
   PluralForms,
+  TranslateArguments,
   TranslateFunction,
+  TranslateReplacements,
+  TranslationPlaceholders,
   TranslationValue,
+  TypedTranslateFunction,
   UseTranslationsOptions,
 } from './types';

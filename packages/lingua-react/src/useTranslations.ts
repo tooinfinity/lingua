@@ -7,6 +7,7 @@ import type {
   PluralForms,
   TranslateFunction,
   TranslationValue,
+  TypedTranslateFunction,
   UseTranslationsOptions,
 } from './types';
 
@@ -190,11 +191,19 @@ function isProductionEnvironment(): boolean {
 }
 
 /**
- * Hook return type for useTranslations
+ * Hook return type for useTranslations. Pass the generated catalog type as the
+ * generic parameter to get a typed `__`; the default keeps the untyped
+ * `TranslateFunction` for existing consumers.
  */
-export interface UseTranslationsReturn {
-  /** Translation function - uses Laravel's __ convention */
-  __: TranslateFunction;
+export interface UseTranslationsReturn<Messages extends object | undefined = undefined> {
+  /**
+   * Translation function - uses Laravel's __ convention. When a generated catalog
+   * type is supplied through the hook generic, keys and placeholders are checked
+   * at compile time.
+   */
+  __: Messages extends undefined
+    ? TranslateFunction
+    : TypedTranslateFunction<Extract<Messages, object>>;
   /** Plural lookup using the active locale's plural rules */
   choice: ChoiceFunction;
   /** Current locale */
@@ -238,10 +247,19 @@ export interface UseTranslationsReturn {
  *   onMissingTranslation: ({ key, locale }) => report(key, locale),
  * });
  * ```
+ *
+ * Applications that generate definitions with `php artisan lingua:types` can
+ * opt into compile-time key and placeholder checks with the catalog generic:
+ *
+ * ```tsx
+ * import type { TranslationMessages } from '@/lingua-types';
+ *
+ * const { __ } = useTranslations<TranslationMessages>();
+ * ```
  */
-export function useTranslations(
+export function useTranslations<Messages extends object | undefined = undefined>(
   options: UseTranslationsOptions = {}
-): UseTranslationsReturn {
+): UseTranslationsReturn<Messages> {
   const { props } = usePage<{ lingua?: LinguaProps; [key: string]: unknown }>();
   const lingua = props.lingua;
 
@@ -355,7 +373,7 @@ export function useTranslations(
   );
 
   return {
-    __,
+    __: __ as unknown as UseTranslationsReturn<Messages>['__'],
     choice,
     locale,
     locales: lingua?.locales ?? ['en'],

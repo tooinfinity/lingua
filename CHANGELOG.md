@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 ### Added
 
+- **Type-safe translation definitions** - Added `php artisan lingua:types` to generate deterministic TypeScript definitions from the reference locale for both translation drivers. Generated keys follow runtime lookup semantics (nested paths and literal dotted JSON keys), plural entries become unions of their forms, and `--check` detects stale output without writing files. The React adapter accepts the generated catalog through `useTranslations<TranslationMessages>()` for compile-time key and placeholder checks (#103).
 - **Opt-in missing translation diagnostics** - Added `lingua.diagnostics.enabled` and `lingua.diagnostics.log` plus `Lingua::onMissingTranslation()` to report translation keys that stay unresolved after lookup and default-locale fallback (#105). Reports include the key, locale, and translation group, are deduplicated per request and locale, never include interpolation values, and stay disabled by default. Diagnostics hook Laravel's translator, so existing `__()` return behavior is unchanged, and a missing-key callback the application already registered keeps working.
 - **PHP 8.5 CI coverage** - Extended the compatibility matrix to test PHP 8.5 across supported Laravel/Inertia stacks, operating systems, and dependency preferences (#65).
 - **Provider boot-time configuration coverage** - Verify route enablement, prefix, custom controller, route middleware, and middleware-group registration against the router after a fresh provider boot (#60).

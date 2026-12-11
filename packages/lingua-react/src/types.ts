@@ -71,6 +71,88 @@ export type ChoiceFunction = (
 ) => string;
 
 /**
+ * A character that can appear in a Laravel `:placeholder` name. Placeholder
+ * names are letters, digits, and underscores, so punctuation such as a space
+ * or comma ends the name.
+ */
+type PlaceholderCharacter =
+  | 'a' | 'b' | 'c' | 'd' | 'e' | 'f' | 'g' | 'h' | 'i' | 'j' | 'k' | 'l'
+  | 'm' | 'n' | 'o' | 'p' | 'q' | 'r' | 's' | 't' | 'u' | 'v' | 'w' | 'x'
+  | 'y' | 'z' | '0' | '1' | '2' | '3' | '4' | '5' | '6' | '7' | '8' | '9'
+  | '_';
+
+type IsPlaceholderCharacter<C extends string> = Lowercase<C> extends PlaceholderCharacter
+  ? true
+  : false;
+
+/**
+ * Collect the name after a colon, stopping at the first non-name character.
+ */
+type TakePlaceholderName<S extends string, Acc extends string = ''> = S extends `${infer Head}${infer Rest}`
+  ? IsPlaceholderCharacter<Head> extends true
+    ? TakePlaceholderName<Rest, `${Acc}${Head}`>
+    : Acc
+  : Acc;
+
+/**
+ * Drop a name that was already read and return the remainder of the message.
+ */
+type DropPlaceholderName<S extends string> = S extends `${infer Head}${infer Rest}`
+  ? IsPlaceholderCharacter<Head> extends true
+    ? DropPlaceholderName<Rest>
+    : S
+  : S;
+
+/**
+ * Infer the replacement names used by a literal message type. Laravel accepts
+ * `:name`, `:Name`, and `:NAME` spellings for the same replacement, so every
+ * spelling maps to its lowercase name. Messages without placeholders infer
+ * `never`, which lets the typed translate helper omit the replacements argument.
+ *
+ * @example
+ * TranslationPlaceholders<'Hello :name'> // 'name'
+ * TranslationPlaceholders<':count apple' | ':count apples'> // 'count'
+ */
+export type TranslationPlaceholders<Message extends string> = Message extends `${string}:${infer Rest}`
+  ? TakePlaceholderName<Rest> extends ''
+    ? TranslationPlaceholders<Rest>
+    : Lowercase<TakePlaceholderName<Rest>> | TranslationPlaceholders<DropPlaceholderName<Rest>>
+  : never;
+
+/**
+ * Replacement values for a literal message type. Every inferred placeholder is
+ * required, and an object literal with an unknown name is rejected.
+ */
+export type TranslateReplacements<Message extends string> = Record<
+  TranslationPlaceholders<Message>,
+  string | number
+>;
+
+/**
+ * The full argument list for a typed translate call: no replacements argument
+ * when the message has no placeholders, and a required one otherwise.
+ */
+export type TranslateArguments<Message extends string> = [TranslationPlaceholders<Message>] extends [never]
+  ? []
+  : [replacements: TranslateReplacements<Message>];
+
+/**
+ * Compile-time typed translate helper. `Messages` maps catalog keys to their
+ * literal messages, for example the `TranslationMessages` interface generated
+ * by `php artisan lingua:types`.
+ *
+ * @example
+ * const { __ } = useTranslations<TranslationMessages>();
+ * __('greeting', { name: 'Ada' }); // checked against the catalog
+ */
+export type TypedTranslateFunction<Messages extends object> = <
+  Key extends keyof Messages & string,
+>(
+  key: Key,
+  ...args: TranslateArguments<Extract<Messages[Key], string>>
+) => string;
+
+/**
  * A translation key that `__()` could not resolve to a string. Interpolation
  * values are never part of a report.
  */
