@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Added opt-in missing translation diagnostics: `useTranslations({ warnOnMissing, onMissingTranslation })` reports unresolved keys with the active locale, deduplicates repeats per locale and key, never includes interpolation values, and emits no console warnings in production builds (#105).
 - Expose the backend-generated `localeSwitchEndpoint` through `useTranslations()` and update the locale-switching docs; older payloads fall back to `/locale` (#54).
 - Added runtime and compile-time tests for the shared Inertia payload contract, and CI now verifies the adapter fixture matches the canonical fixture maintained by `tooinfinity/lingua` (#53).
 - Added real `react-dom/server` rendering coverage in a Node environment and

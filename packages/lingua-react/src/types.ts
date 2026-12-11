@@ -45,3 +45,31 @@ export interface LinguaPageProps {
  */
 export type TranslateFunction = (key: string, replacements?: Record<string, string | number>) => string;
 
+/**
+ * A translation key that `__()` could not resolve to a string. Interpolation
+ * values are never part of a report.
+ */
+export interface MissingTranslationInfo {
+  /** The unresolved key, exactly as passed to `__()`. */
+  key: string;
+  /** The active locale in the Lingua payload when the key was resolved. */
+  locale: string;
+}
+
+/**
+ * Opt-in missing translation diagnostics for `useTranslations()`. Both options
+ * default to off, so existing behavior is unchanged.
+ */
+export interface UseTranslationsOptions {
+  /**
+   * Emit a `console.warn` for each unresolved key outside production builds.
+   * Defaults to `false`.
+   */
+  warnOnMissing?: boolean;
+  /**
+   * Called once per unresolved key and locale, with no console output.
+   * Defaults to no callback.
+   */
+  onMissingTranslation?: (info: MissingTranslationInfo) => void;
+}
+

@@ -80,6 +80,10 @@ return [
     ],
     'controller' => null,
     'translation_driver' => 'php',
+    'diagnostics' => [
+        'enabled' => false,
+        'log' => false,
+    ],
     'rtl_locales' => ['ar', 'he', 'fa', 'ur', 'ps', 'sd', 'ku', 'ug', 'yi', 'prs', 'dv'],
 ];
 ```
@@ -99,6 +103,8 @@ return [
 | `middleware.group` | `'web'` | Middleware group the `lingua` middleware is appended to. |
 | `controller` | `null` | Custom locale-switching controller class. `null` uses the package default. |
 | `translation_driver` | `'php'` | Translation driver: `'php'` or `'json'`. |
+| `diagnostics.enabled` | `false` | Report translation keys that stay unresolved after lookup and fallback. Reports are deduplicated per request and never include interpolation values. |
+| `diagnostics.log` | `false` | Log unresolved keys: `false` disables logging, `true` uses the default channel, and a string selects that channel. Callbacks are registered with `Lingua::onMissingTranslation()`. |
 | `rtl_locales` | `['ar', 'he', ...]` | Base language codes treated as right-to-left. |
 
 ## 3. Middleware

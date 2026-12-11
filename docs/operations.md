@@ -37,6 +37,8 @@ notes for Laravel Lingua.
 | `translationGroup()` returns `[]` under JSON driver | JSON has no group concept | Use `translations()` for the translation map, or switch to the PHP driver. |
 | `MalformedTranslationFileException` | Syntax error in `lang/{locale}.json` | Validate the JSON file; the exception message identifies the problem. |
 | Group not found | Missing or misspelled group file | Create `lang/{locale}/{group}.php` and verify the name spelling. |
+| Unresolved keys are not reported | Diagnostics are disabled | Set `diagnostics.enabled` to `true` in `config/lingua.php`. The translator hook registers during provider boot, so restart long-running workers after a change. |
+| Unresolved keys are reported but not logged | `diagnostics.log` is `false` | Set `diagnostics.log` to `true` or to a channel name. |
 
 ## Security
 
