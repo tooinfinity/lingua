@@ -139,6 +139,35 @@ describe('useTranslations missing translation diagnostics', () => {
     expect(onMissingTranslation).not.toHaveBeenCalled();
   });
 
+  it('does not report a valid translation whose text equals its key', () => {
+    const onMissingTranslation = vi.fn();
+    const { result } = renderWithDiagnostics(
+      { warnOnMissing: true, onMissingTranslation },
+      makeLingua({ translations: { status: 'status' } })
+    );
+
+    expect(result.current.__('status')).toBe('status');
+    expect(warn).not.toHaveBeenCalled();
+    expect(onMissingTranslation).not.toHaveBeenCalled();
+  });
+
+  it('does not report a valid plural form whose text equals its key', () => {
+    const onMissingTranslation = vi.fn();
+    const { result } = renderWithDiagnostics(
+      { warnOnMissing: true, onMissingTranslation },
+      makeLingua({
+        translations: {
+          apples: { one: 'apples', other: 'apples' },
+        },
+      })
+    );
+
+    expect(result.current.choice('apples', 1)).toBe('apples');
+    expect(result.current.choice('apples', 5)).toBe('apples');
+    expect(warn).not.toHaveBeenCalled();
+    expect(onMissingTranslation).not.toHaveBeenCalled();
+  });
+
   it('reports non-string terminal values, matching the adapter fallback', () => {
     const onMissingTranslation = vi.fn();
     const { result } = renderWithDiagnostics(

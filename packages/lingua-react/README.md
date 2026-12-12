@@ -104,7 +104,7 @@ That's it. Your Laravel translations, exposed through Inertia shared props, are 
 Use `createTranslator()` when you need translations in ordinary modules, tests, or SSR-safe code where React hooks are unavailable. It reuses the same lookup, interpolation, and plural-resolution contract as `useTranslations()`:
 
 ```ts
-import { createTranslator } from '@tooinfinity/lingua-react';
+import { createTranslator } from '@tooinfinity/lingua-react/translator';
 
 const translator = createTranslator({ locale, translations });
 
@@ -114,6 +114,8 @@ translator.choice('messages.apples', 5);
 ```
 
 It accepts the active locale and the translations catalog (the same `translations` object from the `lingua` Inertia payload) and returns `__`, `choice`, `locale`, and `translations`. Missing keys and non-string values return the key unchanged, matching `useTranslations()`. It declares no runtime dependencies beyond the package itself and works in Node and bundlers.
+
+The standalone entry intentionally imports neither React nor `@inertiajs/react`, so importing from `@tooinfinity/lingua-react/translator` adds no React dependency to the consumer's module graph. The root entry (`@tooinfinity/lingua-react`) re-exports `createTranslator` as well, but its module graph also includes `useTranslations()`, which statically imports React and Inertia.
 
 ---
 
@@ -664,7 +666,7 @@ Reads the `lingua` payload from Inertia page props and returns:
 #### `createTranslator(options)`
 
 ```ts
-import { createTranslator } from '@tooinfinity/lingua-react';
+import { createTranslator } from '@tooinfinity/lingua-react/translator';
 
 const translator = createTranslator({ locale, translations });
 

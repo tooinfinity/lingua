@@ -9,7 +9,14 @@ import type {
   TypedTranslateFunction,
   UseTranslationsOptions,
 } from './types';
-import { applyReplacements, createTranslator, type Translator } from './createTranslator';
+import {
+  applyReplacements,
+  createTranslator,
+  createPluralRules,
+  lookupChoice,
+  lookupString,
+  type Translator,
+} from './createTranslator';
 
 /**
  * Detect a production build so diagnostics never add console noise there.
@@ -119,6 +126,10 @@ export function useTranslations<Messages extends object | undefined = undefined>
     [locale, lingua?.translations]
   );
 
+  // Plural rules for `choice()` lookups. Recreated when the locale changes so
+  // the hook's missing-key diagnostics stay aligned with the active locale.
+  const pluralRules = useMemo(() => createPluralRules(locale), [locale]);
+
   // Keys already reported by this hook instance. The locale is part of the
   // signature, so a locale switch can report the same key again.
   const reported = useRef<Set<string>>(new Set());
@@ -161,14 +172,18 @@ export function useTranslations<Messages extends object | undefined = undefined>
    */
   const __ = useCallback(
     (key: string, replacements?: Record<string, string | number>): string => {
-      const result = translator.__ (key, replacements);
+      // `lookupString()` separates lookup success from the returned text, so a
+      // valid translation whose text equals its key is not misclassified as
+      // missing.
+      const { value, missing } = lookupString(
+        translator.translations,
+        key,
+        replacements
+      );
 
-      // `createTranslator()` returns the key itself when a translation is
-      // missing or resolves to a non-string value, so report exactly those
-      // lookups to the opt-in diagnostics.
-      if (result === key) reportMissing(key, locale);
+      if (missing) reportMissing(key, locale);
 
-      return result;
+      return value;
     },
     [translator, locale, reportMissing]
   );
@@ -185,13 +200,22 @@ export function useTranslations<Messages extends object | undefined = undefined>
       count: number,
       replacements?: Record<string, string | number>
     ): string => {
-      const result = translator.choice(key, count, replacements);
+      // `lookupChoice()` separates lookup success from the returned text, so a
+      // valid plural form whose text equals its key is not misclassified as
+      // missing.
+      const { value, missing } = lookupChoice(
+        translator.translations,
+        key,
+        count,
+        replacements,
+        pluralRules
+      );
 
-      if (result === key) reportMissing(key, locale);
+      if (missing) reportMissing(key, locale);
 
-      return result;
+      return value;
     },
-    [translator, locale, reportMissing]
+    [translator, locale, pluralRules, reportMissing]
   );
 
   return {

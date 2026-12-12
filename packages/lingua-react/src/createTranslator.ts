@@ -138,7 +138,7 @@ function selectPluralForm(
  * underscores (`zh_Hant_TW`), while `Intl` requires BCP-47 hyphens. An unknown
  * locale falls back to English rules instead of throwing.
  */
-function createPluralRules(locale: string): Intl.PluralRules {
+export function createPluralRules(locale: string): Intl.PluralRules {
   try {
     return new Intl.PluralRules(locale.replace(/_/g, '-'));
   } catch {
@@ -211,13 +211,79 @@ export function applyReplacements(
 }
 
 /**
+ * The outcome of a translation lookup: the resolved string together with
+ * whether the lookup succeeded. Separates "the key could not be resolved" from
+ * "the resolved text happens to equal the key", so callers can report genuinely
+ * missing keys without misclassifying valid translations whose text equals
+ * their key.
+ */
+export interface TranslationLookupResult {
+  /** The resolved translation, or the key itself when the lookup failed. */
+  value: string;
+  /** Whether the key resolved to a usable value in the catalog. */
+  missing: boolean;
+}
+
+/**
+ * Resolve a `__()` lookup. Returns the translated string (post-replacements)
+ * when the key resolves to a string, otherwise the key itself with
+ * `missing: true`.
+ */
+export function lookupString(
+  translations: Record<string, TranslationValue>,
+  key: string,
+  replacements?: Record<string, string | number>
+): TranslationLookupResult {
+  const value = resolveTranslation(translations, key);
+
+  if (typeof value !== 'string') {
+    return { value: key, missing: true };
+  }
+
+  return {
+    value: replacements ? applyReplacements(value, replacements) : value,
+    missing: false,
+  };
+}
+
+/**
+ * Resolve a `choice()` lookup. Returns the selected plural form
+ * (post-replacements) when the key resolves to a plural catalog and a form can
+ * be selected, otherwise the key itself with `missing: true`.
+ */
+export function lookupChoice(
+  translations: Record<string, TranslationValue>,
+  key: string,
+  count: number,
+  replacements?: Record<string, string | number>,
+  pluralRules: Intl.PluralRules = createPluralRules('en')
+): TranslationLookupResult {
+  const value = resolveTranslation(translations, key);
+
+  if (!isPluralForms(value)) {
+    return { value: key, missing: true };
+  }
+
+  const form = selectPluralForm(value, pluralRules.select(count));
+
+  if (form === undefined) {
+    return { value: key, missing: true };
+  }
+
+  return {
+    value: applyReplacements(form, { count, ...replacements }),
+    missing: false,
+  };
+}
+
+/**
  * Create a framework-independent translator from a Lingua translation payload.
  *
  * @example
  * ```ts
- * import { createTranslator } from '@tooinfinity/lingua-react';
+ * import { createTranslator } from '@tooinfinity/lingua-react/translator';
  *
- * const translator = createTranslator({ locale: 'en', translations });
+ * const translator = createTranslator({ locale, translations });
  * translator.__('welcome.title');
  * translator.__('greeting', { name: 'Ada' });
  * translator.choice('messages.apples', 5);
@@ -227,35 +293,11 @@ export function createTranslator(options: CreateTranslatorOptions): Translator {
   const { locale, translations } = options;
   const pluralRules = createPluralRules(locale);
 
-  const __: TranslateFunction = (key, replacements) => {
-    // Check for an exact (flat dotted) key match first so Laravel flat JSON
-    // translation files stay compatible (e.g. { "auth.login": "Login" }). Only
-    // fall back to dot-notation nested-path traversal when there is no exact
-    // match.
-    const value: unknown = resolveTranslation(translations, key);
+  const __: TranslateFunction = (key, replacements) =>
+    lookupString(translations, key, replacements).value;
 
-    // Return the key if translation not found or not a string.
-    if (typeof value !== 'string') return key;
-
-    // Apply Laravel-style :placeholder replacements
-    if (replacements) {
-      return applyReplacements(value, replacements);
-    }
-
-    return value;
-  };
-
-  const choice: ChoiceFunction = (key, count, replacements) => {
-    const value = resolveTranslation(translations, key);
-
-    if (!isPluralForms(value)) return key;
-
-    const form = selectPluralForm(value, pluralRules.select(count));
-
-    if (form === undefined) return key;
-
-    return applyReplacements(form, { count, ...replacements });
-  };
+  const choice: ChoiceFunction = (key, count, replacements) =>
+    lookupChoice(translations, key, count, replacements, pluralRules).value;
 
   return { __, choice, locale, translations };
 }
