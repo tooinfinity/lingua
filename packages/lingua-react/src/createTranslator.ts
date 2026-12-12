@@ -164,19 +164,17 @@ function uppercaseFirst(value: string): string {
 }
 
 /**
- * Insert a replacement value literally, without interpreting `$&`, `$'`,
- * backreferences, backslashes or other `String.prototype.replace`
- * replacement tokens.
- */
-function literalReplacement(value: string): (match: string) => string {
-  return () => value;
-}
-
-/**
  * Apply Laravel-style `:placeholder` replacements to a translation string,
  * including lowercase, ucfirst, and uppercase placeholder/value forms. Keys
  * are matched literally and values are inserted literally (no regex-metacharacter
  * interpretation, no replacement-token interpretation).
+ *
+ * Interpolation is a single pass over the original string: every configured
+ * placeholder form is matched in place (longest form first at each position)
+ * and replaced with its literal value. Inserted text is never re-scanned, so
+ * a replacement value that itself looks like a configured placeholder is
+ * inserted literally and is not processed again by subsequent replacements.
+ * The result does not depend on the order of replacement object keys.
  */
 export function applyReplacements(
   value: string,
@@ -186,8 +184,8 @@ export function applyReplacements(
 
   // Generate Laravel's :key, :Key, and :KEY forms with correspondingly cased
   // values. Sort every generated form longest-first so a longer placeholder
-  // (e.g. :name_count / :NAME_COUNT) is replaced before any of its prefixes
-  // (e.g. :name / :NAME).
+  // (e.g. :name_count / :NAME_COUNT) is matched before any of its prefixes
+  // (e.g. :name / :NAME) at the same position.
   const variants = new Map<string, string>();
   for (const [key, rawValue] of Object.entries(replacements)) {
     const stringValue = String(rawValue);
@@ -198,16 +196,20 @@ export function applyReplacements(
     variants.set(key, stringValue);
   }
 
-  return Array.from(variants.entries())
-    .sort(([a], [b]) => b.length - a.length)
-    .reduce(
-      (str, [key, replacement]) =>
-        str.replace(
-          new RegExp(`:${escapeRegExp(key)}`, 'g'),
-          literalReplacement(replacement)
-        ),
-      value
-    );
+  const entries = Array.from(variants.entries())
+    .sort(([a], [b]) => b.length - a.length);
+
+  if (entries.length === 0) return value;
+
+  // Single pass over the original string: match any configured placeholder
+  // form (longest-first at each position) and insert each replacement value
+  // literally. Inserted text is never re-scanned.
+  const pattern = new RegExp(
+    `:(${entries.map(([key]) => escapeRegExp(key)).join('|')})`,
+    'g'
+  );
+
+  return value.replace(pattern, (_match, key) => variants.get(key) ?? _match);
 }
 
 /**
