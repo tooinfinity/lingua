@@ -3,182 +3,20 @@ import { useCallback, useMemo, useRef } from 'react';
 import type {
   ChoiceFunction,
   LinguaProps,
-  PluralCategory,
-  PluralForms,
   TranslateFunction,
   TranslationValue,
   TypedChoiceFunction,
   TypedTranslateFunction,
   UseTranslationsOptions,
 } from './types';
-
-/**
- * Every CLDR plural category in canonical documentation order. The PHP package
- * uses the same names and order, so fallback selection is identical.
- */
-const PLURAL_CATEGORIES: readonly PluralCategory[] = [
-  'zero',
-  'one',
-  'two',
-  'few',
-  'many',
-  'other',
-];
-
-/**
- * Resolve a dot-separated key by traversing nested objects. This keeps grouped
- * PHP translation payloads working (e.g. `{ messages: { welcome: "..." } }`
- * looked up as `messages.welcome`). Returns `undefined` when any segment is
- * missing or the path leads to a non-object intermediate.
- */
-function resolveNested(
-  translations: Record<string, TranslationValue>,
-  keys: string[]
-): unknown {
-  let value: unknown = translations;
-
-  for (const k of keys) {
-    if (value === undefined || value === null) return undefined;
-    if (typeof value === 'object' && value !== null) {
-      value = (value as Record<string, unknown>)[k];
-    } else {
-      return undefined;
-    }
-  }
-
-  return value;
-}
-
-/**
- * Resolve a translation key. An exact (flat dotted) key match wins so Laravel
- * flat JSON files stay compatible; nested traversal is the fallback.
- */
-function resolveTranslation(
-  translations: Record<string, TranslationValue>,
-  key: string
-): unknown {
-  return Object.prototype.hasOwnProperty.call(translations, key)
-    ? translations[key]
-    : resolveNested(translations, key.split('.'));
-}
-
-/**
- * Check whether a resolved value is a plural catalog: a non-empty map of CLDR
- * plural categories to strings, using the canonical PHP representation.
- */
-function isPluralForms(value: unknown): value is PluralForms {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
-    return false;
-  }
-
-  const entries = Object.entries(value);
-
-  if (entries.length === 0) return false;
-
-  return entries.every(
-    ([category, form]) =>
-      (PLURAL_CATEGORIES as readonly string[]).includes(category) &&
-      typeof form === 'string'
-  );
-}
-
-/**
- * Select a form for a category, falling back to `other` and then to the first
- * defined category in canonical order. Mirrors the PHP package.
- */
-function selectPluralForm(
-  forms: PluralForms,
-  category: PluralCategory
-): string | undefined {
-  const selected = forms[category] ?? forms.other;
-
-  if (selected !== undefined) return selected;
-
-  for (const candidate of PLURAL_CATEGORIES) {
-    const form = forms[candidate];
-
-    if (form !== undefined) return form;
-  }
-
-  return undefined;
-}
-
-/**
- * Build the plural rules for a locale. Lingua's canonical locales use
- * underscores (`zh_Hant_TW`), while `Intl` requires BCP-47 hyphens. An unknown
- * locale falls back to English rules instead of throwing during render.
- */
-function createPluralRules(locale: string): Intl.PluralRules {
-  try {
-    return new Intl.PluralRules(locale.replace(/_/g, '-'));
-  } catch {
-    return new Intl.PluralRules('en');
-  }
-}
-
-/**
- * Escape regular-expression metacharacters so a placeholder key is matched
- * literally instead of being interpreted as a regex pattern.
- */
-function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
-/**
- * Uppercase the first Unicode code point, matching Laravel's `Str::ucfirst()`
- * behavior for placeholder keys and values.
- */
-function uppercaseFirst(value: string): string {
-  const [first = '', ...rest] = Array.from(value);
-  return first.toUpperCase() + rest.join('');
-}
-
-/**
- * Insert a replacement value literally, without interpreting `$&`, `$'`,
- * backreferences, backslashes or other `String.prototype.replace`
- * replacement tokens.
- */
-function literalReplacement(value: string): (match: string) => string {
-  return () => value;
-}
-
-/**
- * Apply Laravel-style `:placeholder` replacements to a translation string,
- * including lowercase, ucfirst, and uppercase placeholder/value forms. Keys
- * are matched literally and values are inserted literally (no regex-metacharacter
- * interpretation, no replacement-token interpretation).
- */
-export function applyReplacements(
-  value: string,
-  replacements?: Record<string, string | number>
-): string {
-  if (!replacements) return value;
-
-  // Generate Laravel's :key, :Key, and :KEY forms with correspondingly cased
-  // values. Sort every generated form longest-first so a longer placeholder
-  // (e.g. :name_count / :NAME_COUNT) is replaced before any of its prefixes
-  // (e.g. :name / :NAME).
-  const variants = new Map<string, string>();
-  for (const [key, rawValue] of Object.entries(replacements)) {
-    const stringValue = String(rawValue);
-    // Match Laravel's insertion order so an exact key takes precedence when
-    // its generated case variants overlap (e.g. a key already in ucfirst case).
-    variants.set(uppercaseFirst(key), uppercaseFirst(stringValue));
-    variants.set(key.toUpperCase(), stringValue.toUpperCase());
-    variants.set(key, stringValue);
-  }
-
-  return Array.from(variants.entries())
-    .sort(([a], [b]) => b.length - a.length)
-    .reduce(
-      (str, [key, replacement]) =>
-        str.replace(
-          new RegExp(`:${escapeRegExp(key)}`, 'g'),
-          literalReplacement(replacement)
-        ),
-      value
-    );
-}
+import {
+  applyReplacements,
+  createTranslator,
+  createPluralRules,
+  lookupChoice,
+  lookupString,
+  type Translator,
+} from './createTranslator';
 
 /**
  * Detect a production build so diagnostics never add console noise there.
@@ -264,6 +102,10 @@ export interface UseTranslationsReturn<Messages extends object | undefined = und
  *
  * const { __, choice } = useTranslations<TranslationMessages>();
  * ```
+ *
+ * `useTranslations()` is backed by the same standalone translation engine as
+ * [`createTranslator`](./createTranslator.ts), so lookups, interpolation, and
+ * plural resolution behave identically inside and outside React components.
  */
 export function useTranslations<Messages extends object | undefined = undefined>(
   options: UseTranslationsOptions = {}
@@ -273,14 +115,19 @@ export function useTranslations<Messages extends object | undefined = undefined>
 
   const locale = lingua?.locale ?? 'en';
 
-  // Memoize translations to prevent unnecessary re-renders
-  const translations = useMemo(
-    () => lingua?.translations ?? {},
-    [lingua?.translations]
+  // The standalone translator owns key lookup, interpolation, and plural
+  // resolution. It is recreated when the locale or translations payload changes.
+  const translator = useMemo(
+    () =>
+      createTranslator({
+        locale,
+        translations: lingua?.translations ?? {},
+      }),
+    [locale, lingua?.translations]
   );
 
-  // Plural rules follow the active locale, so a locale change selects new forms
-  // without a stale memoized result.
+  // Plural rules for `choice()` lookups. Recreated when the locale changes so
+  // the hook's missing-key diagnostics stay aligned with the active locale.
   const pluralRules = useMemo(() => createPluralRules(locale), [locale]);
 
   // Keys already reported by this hook instance. The locale is part of the
@@ -319,39 +166,33 @@ export function useTranslations<Messages extends object | undefined = undefined>
    * Precedence: when both a literal dotted key and a nested path could match,
    * the exact (flat) key match wins. Nested-path traversal is only used as a
    * fallback when there is no exact match.
+   *
+   * Delegates to `createTranslator()`; the key itself is returned for
+   * unresolved keys, which this hook treats as a diagnostic signal.
    */
   const __ = useCallback(
     (key: string, replacements?: Record<string, string | number>): string => {
-      // Check for an exact (flat dotted) key match first so Laravel flat JSON
-      // translation files stay compatible (e.g. { "auth.login": "Login" }). Only
-      // fall back to dot-notation nested-path traversal for grouped PHP payloads
-      // when there is no exact match.
-      const value: unknown = resolveTranslation(translations, key);
+      // `lookupString()` separates lookup success from the returned text, so a
+      // valid translation whose text equals its key is not misclassified as
+      // missing.
+      const { value, missing } = lookupString(
+        translator.translations,
+        key,
+        replacements
+      );
 
-      // Return the key if translation not found or not a string, reporting it
-      // when diagnostics are enabled.
-      if (typeof value !== 'string') {
-        reportMissing(key, locale);
-
-        return key;
-      }
-
-      // Apply Laravel-style :placeholder replacements
-      if (replacements) {
-        return applyReplacements(value, replacements);
-      }
+      if (missing) reportMissing(key, locale);
 
       return value;
     },
-    [translations, locale, reportMissing]
+    [translator, locale, reportMissing]
   );
 
   /**
    * Plural lookup. The canonical definition is a map of CLDR plural categories
    * to strings, as produced by the PHP package for both translation drivers.
-   * The active locale selects the category with `Intl.PluralRules`, and
-   * `:count` is always available for replacement. A missing key, or a value
-   * that is not a plural map, returns the key unchanged.
+   * Delegates to `createTranslator()`; the key itself is returned for
+   * unresolved keys, which this hook treats as a diagnostic signal.
    */
   const choice = useCallback(
     (
@@ -359,25 +200,22 @@ export function useTranslations<Messages extends object | undefined = undefined>
       count: number,
       replacements?: Record<string, string | number>
     ): string => {
-      const value = resolveTranslation(translations, key);
+      // `lookupChoice()` separates lookup success from the returned text, so a
+      // valid plural form whose text equals its key is not misclassified as
+      // missing.
+      const { value, missing } = lookupChoice(
+        translator.translations,
+        key,
+        count,
+        replacements,
+        pluralRules
+      );
 
-      if (!isPluralForms(value)) {
-        reportMissing(key, locale);
+      if (missing) reportMissing(key, locale);
 
-        return key;
-      }
-
-      const form = selectPluralForm(value, pluralRules.select(count));
-
-      if (form === undefined) {
-        reportMissing(key, locale);
-
-        return key;
-      }
-
-      return applyReplacements(form, { count, ...replacements });
+      return value;
     },
-    [translations, locale, reportMissing, pluralRules]
+    [translator, locale, pluralRules, reportMissing]
   );
 
   return {
@@ -388,6 +226,8 @@ export function useTranslations<Messages extends object | undefined = undefined>
     direction: lingua?.direction ?? 'ltr',
     isRtl: lingua?.isRtl ?? false,
     localeSwitchEndpoint: lingua?.localeSwitchEndpoint ?? '/locale',
-    translations,
+    translations: translator.translations,
   };
 }
+
+export { applyReplacements };
