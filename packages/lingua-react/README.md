@@ -99,6 +99,22 @@ function Welcome() {
 
 That's it. Your Laravel translations, exposed through Inertia shared props, are now available in React.
 
+### Translate outside React components
+
+Use `createTranslator()` when you need translations in ordinary modules, tests, or SSR-safe code where React hooks are unavailable. It reuses the same lookup, interpolation, and plural-resolution contract as `useTranslations()`:
+
+```ts
+import { createTranslator } from '@tooinfinity/lingua-react';
+
+const translator = createTranslator({ locale, translations });
+
+translator.__('welcome.title');
+translator.__('greeting', { name: 'Ada' });
+translator.choice('messages.apples', 5);
+```
+
+It accepts the active locale and the translations catalog (the same `translations` object from the `lingua` Inertia payload) and returns `__`, `choice`, `locale`, and `translations`. Missing keys and non-string values return the key unchanged, matching `useTranslations()`. It declares no runtime dependencies beyond the package itself and works in Node and bundlers.
+
 ---
 
 ## Translation API
@@ -337,16 +353,24 @@ All public types are exported from the package:
 ```tsx
 import type {
   ChoiceFunction,
+  CreateTranslatorOptions,
   LinguaProps,
   LinguaPageProps,
   MissingTranslationInfo,
   PluralCategory,
   PluralForms,
   TranslateFunction,
+  Translator,
   TranslationValue,
   UseTranslationsOptions,
   UseTranslationsReturn,
 } from '@tooinfinity/lingua-react';
+```
+
+`createTranslator` is a value export alongside the hook:
+
+```tsx
+import { createTranslator, useTranslations } from '@tooinfinity/lingua-react';
 ```
 
 ### Translation payload types
@@ -635,6 +659,31 @@ Reads the `lingua` payload from Inertia page props and returns:
 | `localeSwitchEndpoint` | `string` | Locale-switch POST URL; falls back for older payloads | `'/locale'` |
 | `translations` | `Record<string, TranslationValue>` | Raw translations object | `{}` |
 
+### Standalone translator
+
+#### `createTranslator(options)`
+
+```ts
+import { createTranslator } from '@tooinfinity/lingua-react';
+
+const translator = createTranslator({ locale, translations });
+
+translator.__('welcome.title');
+translator.__('greeting', { name: 'Ada' });
+translator.choice('messages.apples', 5);
+```
+
+A framework-independent translator built on the same engine as `useTranslations()`. It accepts the active locale and the translations catalog and returns:
+
+| Return | Type | Description |
+|--------|------|-------------|
+| `__` | `(key, replacements?) => string` | Translation function; returns the key for missing or non-string values |
+| `choice` | `(key, count, replacements?) => string` | Plural form for a count, using the active locale's rules |
+| `locale` | `string` | Active locale |
+| `translations` | `Record<string, TranslationValue>` | Raw translations object |
+
+Unlike `useTranslations()`, it has no React dependency, no component lifecycle, and no opt-in diagnostics, so it is safe to use in ordinary modules, tests, and SSR-safe code.
+
 ### Types
 
 | Export | Kind | Description |
@@ -649,6 +698,8 @@ Reads the `lingua` payload from Inertia page props and returns:
 | `UseTranslationsReturn` | interface | Return type of `useTranslations()` |
 | `MissingTranslationInfo` | interface | Unresolved key report: `{ key, locale }` |
 | `UseTranslationsOptions` | interface | Opt-in diagnostics: `warnOnMissing`, `onMissingTranslation` |
+| `CreateTranslatorOptions` | interface | Input to `createTranslator()`: `{ locale, translations }` |
+| `Translator` | interface | Return type of `createTranslator()` |
 
 ---
 

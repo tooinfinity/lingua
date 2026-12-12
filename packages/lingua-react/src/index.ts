@@ -2,6 +2,10 @@
 export { useTranslations } from './useTranslations';
 export type { UseTranslationsReturn } from './useTranslations';
 
+// Standalone translator (framework-independent)
+export { applyReplacements, createTranslator } from './createTranslator';
+export type { CreateTranslatorOptions, Translator } from './createTranslator';
+
 // Types
 export type {
   ChoiceArguments,
