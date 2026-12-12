@@ -234,6 +234,16 @@ describe('applyReplacements (literal-safe placeholder interpolation)', () => {
       applyReplacements(':name_count and :name', { name_count: 3, name: 'Jane' })
     );
   });
+
+  it('resolves case-variant collisions deterministically regardless of key order', () => {
+    const first = { name: 'lower', Name: 'upper' };
+    const second = { Name: 'upper', name: 'lower' };
+
+    expect(applyReplacements(':Name', first)).toBe(applyReplacements(':Name', second));
+    expect(applyReplacements(':Name', first)).toBe('upper');
+    expect(applyReplacements(':name', first)).toBe('lower');
+    expect(applyReplacements(':NAME', first)).toBe(applyReplacements(':NAME', second));
+  });
 });
 
 describe('useTranslations', () => {

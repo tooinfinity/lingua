@@ -182,21 +182,60 @@ export function applyReplacements(
 ): string {
   if (!replacements) return value;
 
-  // Generate Laravel's :key, :Key, and :KEY forms with correspondingly cased
-  // values. Sort every generated form longest-first so a longer placeholder
-  // (e.g. :name_count / :NAME_COUNT) is matched before any of its prefixes
-  // (e.g. :name / :NAME) at the same position.
-  const variants = new Map<string, string>();
+  // Build every Laravel case variant (:key, :Key, :KEY) for each replacement
+  // key, then collapse collisions deterministically so the result never
+  // depends on replacement-object insertion order. Candidate precedence, best
+  // first: direct form, uppercase form, ucfirst form; an exact case match
+  // (key === variant) beats a derived one; remaining ties break on the key
+  // itself in code-unit order.
+  type VariantCandidate = {
+    value: string;
+    rank: number;
+    key: string;
+    variant: string;
+  };
+
+  const isBetter = (c: VariantCandidate, e: VariantCandidate): boolean => {
+    if (c.rank !== e.rank) return c.rank < e.rank;
+    const cExact = c.key === c.variant;
+    const eExact = e.key === e.variant;
+    if (cExact !== eExact) return cExact;
+    return c.key < e.key;
+  };
+
+  const variants = new Map<string, VariantCandidate>();
+  const consider = (
+    variant: string,
+    value: string,
+    rank: number,
+    key: string
+  ): void => {
+    const candidate: VariantCandidate = { value, rank, key, variant };
+    const existing = variants.get(variant);
+    if (!existing || isBetter(candidate, existing)) {
+      variants.set(variant, candidate);
+    }
+  };
+
   for (const [key, rawValue] of Object.entries(replacements)) {
     const stringValue = String(rawValue);
-    // Match Laravel's insertion order so an exact key takes precedence when
-    // its generated case variants overlap (e.g. a key already in ucfirst case).
-    variants.set(uppercaseFirst(key), uppercaseFirst(stringValue));
-    variants.set(key.toUpperCase(), stringValue.toUpperCase());
-    variants.set(key, stringValue);
+    consider(key, stringValue, 0, key);                                  // direct
+    consider(
+      key.toUpperCase(),
+      stringValue.toUpperCase(),
+      1,
+      key
+    ); // uppercase
+    consider(
+      uppercaseFirst(key),
+      uppercaseFirst(stringValue),
+      2,
+      key
+    ); // ucfirst
   }
 
   const entries = Array.from(variants.entries())
+    .map(([variant, candidate]) => [variant, candidate.value] as [string, string])
     .sort(([a], [b]) => b.length - a.length);
 
   if (entries.length === 0) return value;
@@ -209,7 +248,10 @@ export function applyReplacements(
     'g'
   );
 
-  return value.replace(pattern, (_match, key) => variants.get(key) ?? _match);
+  return value.replace(
+    pattern,
+    (_match, key) => variants.get(key)?.value ?? _match
+  );
 }
 
 /**
