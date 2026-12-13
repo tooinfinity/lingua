@@ -219,9 +219,7 @@ final readonly class TranslationCatalogValidator
     {
         $placeholders = [];
 
-        if (preg_match_all('/:([a-zA-Z_]\w*)/', $message, $matches) !== 1) {
-            return $placeholders;
-        }
+        preg_match_all('/:([a-zA-Z_]\w*)/', $message, $matches);
 
         foreach ($matches[1] as $placeholder) {
             if (! in_array($placeholder, $placeholders, true)) {
@@ -366,10 +364,9 @@ final readonly class TranslationCatalogValidator
                     continue;
                 }
 
-                if (! is_string($value)) {
-                    continue;
-                }
-
+                // Preserve exact literal dotted keys regardless of value type so
+                // missing keys and type mismatches are detected. Nested traversal
+                // skips dot-containing keys below, so literal keys always win.
                 $result[$key] = [
                     'group' => null,
                     'key' => $key,

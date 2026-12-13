@@ -122,6 +122,32 @@ describe('php driver', function (): void {
         expect($output)->toContain('4 error(s) found across 1 locale(s).');
     });
 
+    it('reports placeholder mismatches when a message has multiple placeholders', function (): void {
+        writeCheckPhpCatalog([
+            'messages' => ['greeting' => 'Hello :name, your order :order is ready.'],
+        ], 'en');
+        writeCheckPhpCatalog([
+            'messages' => ['greeting' => 'Bonjour :firstname, votre commande :order est prête.'],
+        ], 'fr');
+
+        [$exitCode, $output] = runCheck();
+
+        expect($exitCode)->toBe(1);
+        expect($output)->toContain('[placeholder_mismatch]')
+            ->and($output)->toContain('greeting');
+
+        // Placeholder names are reported in JSON context; text output names the
+        // key and type only.
+        [$exitCode, $jsonOutput] = runCheck(['--format' => 'json']);
+
+        $data = json_decode($jsonOutput, true);
+
+        expect($data['errors'][0]['type'])->toBe('placeholder_mismatch')
+            ->and($data['errors'][0]['key'])->toBe('greeting')
+            ->and($data['errors'][0]['missing_placeholders'])->toEqual(['name'])
+            ->and($data['errors'][0]['extra_placeholders'])->toEqual(['firstname']);
+    });
+
     it('succeeds when all catalogs are clean', function (): void {
         writeCheckPhpCatalog([
             'messages' => ['welcome' => 'Welcome!', 'greeting' => 'Hello, :name!'],
@@ -325,6 +351,32 @@ describe('json driver', function (): void {
         expect($output)->toContain('No translation catalog errors found');
     });
 
+    it('reports missing non-string literal dotted JSON keys', function (): void {
+        config(['lingua.translation_driver' => 'json', 'lingua.locales' => ['en', 'fr'], 'lingua.default' => 'en']);
+
+        writeCheckJsonCatalog(['settings.timeout' => 30], 'en');
+        File::put(lang_path('fr.json'), '{}');
+
+        [$exitCode, $output] = runCheck();
+
+        expect($exitCode)->toBe(1);
+        expect($output)->toContain('[missing]')
+            ->and($output)->toContain('settings.timeout');
+    });
+
+    it('reports type mismatches on non-string literal dotted JSON keys', function (): void {
+        config(['lingua.translation_driver' => 'json', 'lingua.locales' => ['en', 'fr'], 'lingua.default' => 'en']);
+
+        writeCheckJsonCatalog(['settings.timeout' => 30], 'en');
+        writeCheckJsonCatalog(['settings.timeout' => 'thirty'], 'fr');
+
+        [$exitCode, $output] = runCheck();
+
+        expect($exitCode)->toBe(1);
+        expect($output)->toContain('[type_mismatch]')
+            ->and($output)->toContain('settings.timeout');
+    });
+
     it('treats a PHP locale directory that does not exist as empty', function (): void {
         config([
             'lingua.translation_driver' => 'php',
@@ -359,7 +411,7 @@ describe('json driver', function (): void {
         expect($output)->toContain('No translation catalog errors found');
     });
 
-    it('keeps literal dotted JSON keys with non-string values and skips them', function (): void {
+    it('compares non-string literal dotted JSON keys by value and type', function (): void {
         config([
             'lingua.translation_driver' => 'json',
             'lingua.locales' => ['en', 'fr'],
@@ -367,7 +419,7 @@ describe('json driver', function (): void {
         ]);
 
         writeCheckJsonCatalog(['welcome' => 'Welcome!', 'count' => 5, 'obj.nested' => 42], 'en');
-        File::put(lang_path('fr.json'), json_encode(['welcome' => 'Bienvenue!', 'count' => 5], JSON_THROW_ON_ERROR));
+        File::put(lang_path('fr.json'), json_encode(['welcome' => 'Bienvenue!', 'count' => 5, 'obj.nested' => 42], JSON_THROW_ON_ERROR));
 
         [$exitCode, $output] = runCheck();
 
