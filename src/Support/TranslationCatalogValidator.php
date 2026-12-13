@@ -413,9 +413,21 @@ final readonly class TranslationCatalogValidator
             $fullLocalKey = $localKey === '' ? (string) $key : $localKey.'.'.$key;
 
             // Dot notation can never reach a key that itself contains a dot.
-            // For the JSON driver such keys are exact literal keys registered
-            // above, so nested traversal skips them here.
+            // Such keys are exact literal keys (e.g. "auth.login") and take
+            // precedence over a nested path of the same spelling. Register them
+            // at every nesting level so PHP groups and JSON maps alike treat
+            // them as resolvable keys.
             if (is_string($key) && str_contains($key, '.')) {
+                $fullKey = $group === null ? $fullLocalKey : $group.'.'.$fullLocalKey;
+
+                if (! array_key_exists($fullKey, $result)) {
+                    $result[$fullKey] = [
+                        'group' => $group,
+                        'key' => $fullLocalKey,
+                        'value' => $value,
+                    ];
+                }
+
                 continue;
             }
 

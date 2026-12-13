@@ -140,6 +140,70 @@ describe('php driver', function (): void {
             ->and($output)->toContain('[placeholder_mismatch]');
     });
 
+    it('validates literal dotted keys in PHP groups', function (): void {
+        config(['lingua.locales' => ['en', 'fr']]);
+
+        writeCheckPhpCatalog([
+            'messages' => [
+                'auth.login' => 'Flat login',
+                'auth' => ['login' => 'Nested login'],
+                'welcome' => 'Welcome!',
+            ],
+        ], 'en');
+        writeCheckPhpCatalog([
+            'messages' => [
+                'auth.login' => 'Connexion',
+                'welcome' => 'Bienvenue!',
+            ],
+        ], 'fr');
+
+        [$exitCode, $output] = runCheck();
+
+        expect($exitCode)->toBe(0);
+        expect($output)->toContain('No translation catalog errors found');
+    });
+
+    it('gives literal dotted PHP keys precedence over nested paths', function (): void {
+        config(['lingua.locales' => ['en', 'fr']]);
+
+        writeCheckPhpCatalog([
+            'messages' => [
+                'auth.login' => 'Flat login',
+                'auth' => ['login' => 'Nested login'],
+            ],
+        ], 'en');
+        writeCheckPhpCatalog([
+            'messages' => [
+                'auth.login' => 'Connexion',
+                'auth' => ['login' => 'Anidado'],
+            ],
+        ], 'fr');
+
+        [$exitCode, $output] = runCheck();
+
+        expect($exitCode)->toBe(0);
+        expect($output)->toContain('No translation catalog errors found');
+    });
+
+    it('reports a missing literal dotted PHP key', function (): void {
+        config(['lingua.locales' => ['en', 'fr']]);
+
+        writeCheckPhpCatalog([
+            'messages' => [
+                'auth.login' => 'Flat login',
+            ],
+        ], 'en');
+        writeCheckPhpCatalog([
+            'messages' => [],
+        ], 'fr');
+
+        [$exitCode, $output] = runCheck();
+
+        expect($exitCode)->toBe(1);
+        expect($output)->toContain('[missing]')
+            ->and($output)->toContain('messages.auth.login');
+    });
+
     it('reports placeholder mismatches when a message has multiple placeholders', function (): void {
         writeCheckPhpCatalog([
             'messages' => ['greeting' => 'Hello :name, your order :order is ready.'],
