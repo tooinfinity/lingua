@@ -74,6 +74,44 @@ without the default-locale fallback so that missing keys can actually be detecte
 The command returns a non-zero exit code when validation finds errors. Use
 `--format=json` for machine-readable output suitable for CI.
 
+### Translation catalog import and export
+
+The `lingua:export` and `lingua:import` Artisan commands exchange translation
+catalogs with external tools using a stable CSV interchange format. The CSV
+columns are `locale,group,key,value`, where `group` is the PHP translation
+group (empty for the JSON driver) and `key` is the flattened, dotted key path.
+
+```bash
+# Export every supported locale to standard output
+php artisan lingua:export
+
+# Export to a file
+php artisan lingua:export --output=catalog.csv
+
+# Export only one locale
+php artisan lingua:export --locale=fr
+
+# Export only selected groups (PHP driver only)
+php artisan lingua:export --groups=messages,values
+```
+
+```bash
+# Import a CSV file (existing values are never changed unless --overwrite is given)
+php artisan lingua:import catalog.csv
+
+# Report intended changes without writing any files
+php artisan lingua:import catalog.csv --dry-run
+
+# Apply changes, overwriting existing translated values
+php artisan lingua:import catalog.csv --overwrite
+```
+
+Import validates every row before applying anything. Unsupported locales,
+missing keys, invalid group names, duplicate `locale/group/key` entries within
+the file, and rows that would change an existing value without `--overwrite`
+are reported as errors. Existing catalog files remain unchanged unless an
+import is explicitly applied.
+
 ## Security
 
 ### Translation-group names
