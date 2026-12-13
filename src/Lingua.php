@@ -297,13 +297,12 @@ final readonly class Lingua
      */
     public function availableGroups(): array
     {
-        $locale = $this->getLocale();
-        $defaultLocale = $this->getDefaultLocale();
+        $chain = $this->fallbackChain($this->getLocale());
 
-        $groups = $this->phpTranslationDriver->groupsForLocale($locale);
+        $groups = [];
 
-        if ($defaultLocale !== $locale) {
-            $groups = array_unique(array_merge($groups, $this->phpTranslationDriver->groupsForLocale($defaultLocale)));
+        foreach ($chain as $chainLocale) {
+            $groups = array_unique(array_merge($groups, $this->phpTranslationDriver->groupsForLocale($chainLocale)));
         }
 
         sort($groups);
@@ -464,13 +463,13 @@ final readonly class Lingua
      */
     private function loadTranslationsForLocale(string $locale): array
     {
-        $defaultLocale = $this->getDefaultLocale();
+        $chain = $this->fallbackChain($locale);
 
         if ($this->usesJsonTranslationDriver()) {
-            return $this->jsonTranslationDriver->translationsForLocale($locale, $defaultLocale);
+            return $this->jsonTranslationDriver->translationsForLocale($locale, $chain);
         }
 
-        return $this->phpTranslationDriver->translationsForLocale($locale, $defaultLocale);
+        return $this->phpTranslationDriver->translationsForLocale($locale, $chain);
     }
 
     /**
@@ -491,7 +490,7 @@ final readonly class Lingua
         return $this->phpTranslationDriver->translationsForGroups(
             $groups,
             $locale,
-            $this->getDefaultLocale(),
+            $this->fallbackChain($locale),
         );
     }
 
@@ -512,8 +511,58 @@ final readonly class Lingua
         return $this->phpTranslationDriver->translationGroup(
             $group,
             $locale,
-            $this->getDefaultLocale(),
+            $this->fallbackChain($locale),
         );
+    }
+
+    /**
+     * Build the ordered fallback translation chain for a locale.
+     *
+     * The chain starts with the requested locale, followed by any configured
+     * fallback locales for that locale (in configured order), and ends with the
+     * default locale when it is not already present. Duplicates are removed
+     * while preserving order, which prevents circular fallback chains from
+     * causing unbounded resolution. When no chain is configured, the result is
+     * just the requested locale plus the default locale, preserving the
+     * existing behavior.
+     *
+     * @return array<int, string>
+     *
+     * @throws BindingResolutionException
+     */
+    private function fallbackChain(string $locale): array
+    {
+        /** @var ConfigRepository $config */
+        $config = $this->app->make(ConfigRepository::class);
+
+        /** @var array<string, array<int, string>> $configuredFallbacks */
+        $configuredFallbacks = $config->get('lingua.fallbacks', []);
+
+        $chain = [$locale];
+
+        foreach ($configuredFallbacks as $chainLocale => $fallbackLocales) {
+            if ($this->normalizeLocale($chainLocale) !== $locale) {
+                continue;
+            }
+
+            foreach ($fallbackLocales as $fallbackLocale) {
+                $normalized = $this->normalizeLocale($fallbackLocale);
+
+                if (! in_array($normalized, $chain, true)) {
+                    $chain[] = $normalized;
+                }
+            }
+
+            break;
+        }
+
+        $defaultLocale = $this->getDefaultLocale();
+
+        if (! in_array($defaultLocale, $chain, true)) {
+            $chain[] = $defaultLocale;
+        }
+
+        return $chain;
     }
 
     private function usesJsonTranslationDriver(): bool

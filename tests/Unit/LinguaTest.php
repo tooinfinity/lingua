@@ -700,6 +700,254 @@ describe('fallback', function (): void {
         // Cleanup
         File::deleteDirectory(lang_path());
     });
+
+    it('ignores fallback chain entries configured for other locales', function (): void {
+        config([
+            'lingua.locales' => ['en', 'fr', 'de', 'fr_CA'],
+            'lingua.default' => 'en',
+            'lingua.fallbacks' => [
+                'de' => ['en'],
+                'fr_CA' => ['fr'],
+            ],
+        ]);
+
+        File::ensureDirectoryExists(lang_path('fr_CA'));
+        File::ensureDirectoryExists(lang_path('fr'));
+        File::ensureDirectoryExists(lang_path('en'));
+        File::put(lang_path('fr_CA').'/messages.php', '<?php return ["welcome" => "Bienvenue!"];');
+        File::put(lang_path('fr').'/messages.php', '<?php return ["bye" => "Au revoir!"];');
+        File::put(lang_path('en').'/messages.php', '<?php return ["hello" => "Hello!"];');
+
+        $this->lingua->setLocale('fr-CA');
+
+        $translations = $this->lingua->translations();
+
+        expect($translations['messages']['welcome'])->toBe('Bienvenue!')
+            ->and($translations['messages']['bye'])->toBe('Au revoir!')
+            ->and($translations['messages']['hello'])->toBe('Hello!');
+
+        File::deleteDirectory(lang_path());
+    });
+
+    it('uses the default locale as the terminal fallback when no chain is configured', function (): void {
+        config([
+            'lingua.locales' => ['en', 'fr'],
+            'lingua.default' => 'en',
+            'lingua.fallbacks' => [],
+        ]);
+
+        File::ensureDirectoryExists(lang_path('en'));
+        File::ensureDirectoryExists(lang_path('fr'));
+        File::put(lang_path('en').'/messages.php', '<?php return ["welcome" => "Welcome!", "bye" => "Goodbye!"];');
+        File::put(lang_path('fr').'/messages.php', '<?php return ["welcome" => "Bienvenue!"];');
+
+        $this->lingua->setLocale('fr');
+
+        $translations = $this->lingua->translations();
+
+        expect($translations['messages']['welcome'])->toBe('Bienvenue!')
+            ->and($translations['messages']['bye'])->toBe('Goodbye!');
+
+        File::deleteDirectory(lang_path());
+    });
+
+    it('resolves a direct fallback from the configured chain in the PHP driver', function (): void {
+        config([
+            'lingua.locales' => ['en', 'fr', 'fr_CA'],
+            'lingua.default' => 'en',
+            'lingua.fallbacks' => ['fr_CA' => ['fr']],
+        ]);
+
+        File::ensureDirectoryExists(lang_path('fr_CA'));
+        File::ensureDirectoryExists(lang_path('fr'));
+        File::ensureDirectoryExists(lang_path('en'));
+        File::put(lang_path('fr_CA').'/messages.php', '<?php return ["welcome" => "Bienvenue!"];');
+        File::put(lang_path('fr').'/messages.php', '<?php return ["welcome" => "Bienvenue!", "bye" => "Au revoir!"];');
+        File::put(lang_path('en').'/messages.php', '<?php return ["welcome" => "Welcome!", "bye" => "Goodbye!"];');
+
+        $this->lingua->setLocale('fr-CA');
+
+        $translations = $this->lingua->translations();
+
+        expect($translations['messages']['welcome'])->toBe('Bienvenue!')
+            ->and($translations['messages']['bye'])->toBe('Au revoir!');
+
+        File::deleteDirectory(lang_path());
+    });
+
+    it('falls through multiple configured fallbacks until a key is resolvable', function (): void {
+        config([
+            'lingua.locales' => ['en', 'fr', 'fr_CA'],
+            'lingua.default' => 'en',
+            'lingua.fallbacks' => ['fr_CA' => ['fr', 'en']],
+        ]);
+
+        File::ensureDirectoryExists(lang_path('fr_CA'));
+        File::ensureDirectoryExists(lang_path('fr'));
+        File::ensureDirectoryExists(lang_path('en'));
+        File::put(lang_path('fr_CA').'/messages.php', '<?php return ["welcome" => "Bienvenue!"];');
+        File::put(lang_path('fr').'/messages.php', '<?php return ["bye" => "Au revoir!"];');
+        File::put(lang_path('en').'/messages.php', '<?php return ["hello" => "Hello!", "bye" => "Goodbye!"];');
+
+        $this->lingua->setLocale('fr-CA');
+
+        $translations = $this->lingua->translations();
+
+        expect($translations['messages']['welcome'])->toBe('Bienvenue!')
+            ->and($translations['messages']['bye'])->toBe('Au revoir!')
+            ->and($translations['messages']['hello'])->toBe('Hello!');
+
+        File::deleteDirectory(lang_path());
+    });
+
+    it('keeps current-locale values in precedence over every fallback in the chain', function (): void {
+        config([
+            'lingua.locales' => ['en', 'fr', 'fr_CA'],
+            'lingua.default' => 'en',
+            'lingua.fallbacks' => ['fr_CA' => ['fr', 'en']],
+        ]);
+
+        File::ensureDirectoryExists(lang_path('fr_CA'));
+        File::ensureDirectoryExists(lang_path('fr'));
+        File::ensureDirectoryExists(lang_path('en'));
+        File::put(lang_path('fr_CA').'/messages.php', '<?php return ["welcome" => "Bienvenue!"];');
+        File::put(lang_path('fr').'/messages.php', '<?php return ["welcome" => "Salut!", "bye" => "Au revoir!"];');
+        File::put(lang_path('en').'/messages.php', '<?php return ["welcome" => "Welcome!", "bye" => "Goodbye!"];');
+
+        $this->lingua->setLocale('fr-CA');
+
+        $translations = $this->lingua->translations();
+
+        expect($translations['messages']['welcome'])->toBe('Bienvenue!')
+            ->and($translations['messages']['bye'])->toBe('Au revoir!');
+
+        File::deleteDirectory(lang_path());
+    });
+
+    it('does not loop forever on a circular fallback chain', function (): void {
+        config([
+            'lingua.locales' => ['en', 'fr', 'fr_CA'],
+            'lingua.default' => 'en',
+            'lingua.fallbacks' => [
+                'fr_CA' => ['fr'],
+                'fr' => ['fr_CA'],
+            ],
+        ]);
+
+        File::ensureDirectoryExists(lang_path('fr_CA'));
+        File::ensureDirectoryExists(lang_path('fr'));
+        File::ensureDirectoryExists(lang_path('en'));
+        File::put(lang_path('fr_CA').'/messages.php', '<?php return ["welcome" => "Bienvenue!"];');
+        File::put(lang_path('fr').'/messages.php', '<?php return ["bye" => "Au revoir!"];');
+        File::put(lang_path('en').'/messages.php', '<?php return ["welcome" => "Welcome!", "bye" => "Goodbye!"];');
+
+        $this->lingua->setLocale('fr-CA');
+
+        $translations = $this->lingua->translations();
+
+        expect($translations['messages']['welcome'])->toBe('Bienvenue!')
+            ->and($translations['messages']['bye'])->toBe('Au revoir!');
+
+        File::deleteDirectory(lang_path());
+    });
+
+    it('appends the default locale as the terminal fallback when it is not in the chain', function (): void {
+        config([
+            'lingua.locales' => ['en', 'fr', 'fr_CA'],
+            'lingua.default' => 'en',
+            'lingua.fallbacks' => ['fr_CA' => ['fr']],
+        ]);
+
+        File::ensureDirectoryExists(lang_path('fr_CA'));
+        File::ensureDirectoryExists(lang_path('fr'));
+        File::ensureDirectoryExists(lang_path('en'));
+        File::put(lang_path('fr_CA').'/messages.php', '<?php return ["welcome" => "Bienvenue!"];');
+        File::put(lang_path('fr').'/messages.php', '<?php return ["bye" => "Au revoir!"];');
+        File::put(lang_path('en').'/messages.php', '<?php return ["hello" => "Hello!"];');
+
+        $this->lingua->setLocale('fr-CA');
+
+        $translations = $this->lingua->translations();
+
+        expect($translations['messages']['welcome'])->toBe('Bienvenue!')
+            ->and($translations['messages']['bye'])->toBe('Au revoir!')
+            ->and($translations['messages']['hello'])->toBe('Hello!');
+
+        File::deleteDirectory(lang_path());
+    });
+
+    it('does not duplicate the default locale when it is already in the chain', function (): void {
+        config([
+            'lingua.locales' => ['en', 'fr', 'fr_CA'],
+            'lingua.default' => 'en',
+            'lingua.fallbacks' => ['fr_CA' => ['fr', 'en']],
+        ]);
+
+        File::ensureDirectoryExists(lang_path('fr_CA'));
+        File::ensureDirectoryExists(lang_path('fr'));
+        File::ensureDirectoryExists(lang_path('en'));
+        File::put(lang_path('fr_CA').'/messages.php', '<?php return ["welcome" => "Bienvenue!"];');
+        File::put(lang_path('fr').'/messages.php', '<?php return ["bye" => "Au revoir!"];');
+        File::put(lang_path('en').'/messages.php', '<?php return ["hello" => "Hello!", "bye" => "Goodbye!"];');
+
+        $this->lingua->setLocale('fr-CA');
+
+        $translations = $this->lingua->translations();
+
+        expect($translations['messages']['welcome'])->toBe('Bienvenue!')
+            ->and($translations['messages']['bye'])->toBe('Au revoir!')
+            ->and($translations['messages']['hello'])->toBe('Hello!');
+
+        File::deleteDirectory(lang_path());
+    });
+
+    it('applies the same fallback chain to the JSON driver', function (): void {
+        config([
+            'lingua.locales' => ['en', 'fr', 'fr_CA'],
+            'lingua.default' => 'en',
+            'lingua.translation_driver' => 'json',
+            'lingua.fallbacks' => ['fr_CA' => ['fr']],
+        ]);
+
+        File::ensureDirectoryExists(lang_path());
+        File::put(lang_path('fr_CA.json'), json_encode(['welcome' => 'Bienvenue!']));
+        File::put(lang_path('fr.json'), json_encode(['welcome' => 'Bienvenue!', 'bye' => 'Au revoir!']));
+        File::put(lang_path('en.json'), json_encode(['welcome' => 'Welcome!', 'bye' => 'Goodbye!']));
+
+        $this->lingua->setLocale('fr-CA');
+
+        $translations = $this->lingua->translations();
+
+        expect($translations['welcome'])->toBe('Bienvenue!')
+            ->and($translations['bye'])->toBe('Au revoir!');
+
+        File::deleteDirectory(lang_path());
+    });
+
+    it('normalizes hyphenated fallback chain keys and values to match the active locale', function (): void {
+        config([
+            'lingua.locales' => ['en', 'fr', 'fr_CA'],
+            'lingua.default' => 'en',
+            'lingua.fallbacks' => ['fr-CA' => ['fr', 'en']],
+        ]);
+
+        File::ensureDirectoryExists(lang_path('fr_CA'));
+        File::ensureDirectoryExists(lang_path('fr'));
+        File::ensureDirectoryExists(lang_path('en'));
+        File::put(lang_path('fr_CA').'/messages.php', '<?php return ["welcome" => "Bienvenue!"];');
+        File::put(lang_path('fr').'/messages.php', '<?php return ["bye" => "Au revoir!"];');
+        File::put(lang_path('en').'/messages.php', '<?php return ["hello" => "Hello!"];');
+
+        $this->lingua->setLocale('fr-CA');
+
+        $translations = $this->lingua->translations();
+
+        expect($translations['messages']['welcome'])->toBe('Bienvenue!')
+            ->and($translations['messages']['bye'])->toBe('Au revoir!')
+            ->and($translations['messages']['hello'])->toBe('Hello!');
+
+        File::deleteDirectory(lang_path());
+    });
 });
 
 describe('payload', function (): void {

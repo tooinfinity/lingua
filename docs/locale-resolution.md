@@ -254,6 +254,43 @@ A missing translation file yields an empty translation set. A malformed JSON fil
 throws `TooInfinity\Lingua\Exceptions\MalformedTranslationFileException` rather
 than silently falling back.
 
+### Configurable fallback locale chains
+
+Applications can configure multiple fallback locales for a requested locale using
+`config('lingua.fallbacks')`. When a translation key is missing in the current
+locale, Lingua tries each configured fallback locale in order, stopping at the
+first locale that defines the key. The configured default locale always acts as
+the terminal fallback unless it is already part of the chain.
+
+```php
+// config/lingua.php
+'fallbacks' => [
+    'fr_CA' => ['fr', 'en'],
+    'pt_BR' => ['pt', 'en'],
+],
+```
+
+Locale codes in keys and values are normalized the same way as `lingua.locales`
+(so `fr-CA` matches `fr_CA`). Chain order is deterministic: the requested locale
+wins, then each configured fallback in order, then the default locale. Duplicate
+locales are removed while preserving order, so circular chains cannot cause
+unbounded resolution.
+
+When no chain is configured for a locale, only the default locale is used as the
+fallback, preserving the existing behavior:
+
+```php
+config(['lingua.locales' => ['en', 'fr', 'fr_CA'], 'lingua.default' => 'en']);
+config(['lingua.fallbacks' => ['fr_CA' => ['fr']]]);
+
+$lingua->setLocale('fr-CA');
+
+// 'welcome' comes from fr_CA, 'bye' comes from fr, 'hello' comes from en.
+$lingua->translationGroup('messages');
+```
+
+This applies to both the PHP and JSON translation drivers.
+
 ## Persistence
 
 ### Session

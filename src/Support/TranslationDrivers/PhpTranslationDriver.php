@@ -19,24 +19,36 @@ final readonly class PhpTranslationDriver
     public function __construct(private Application $app) {}
 
     /**
+     * @param  array<int, string>  $chain  Ordered fallback locales, most specific first
      * @return array<string, mixed>
      *
      * @throws FileNotFoundException
      */
-    public function translationsForLocale(string $locale, string $defaultLocale): array
+    public function translationsForLocale(string $locale, array $chain): array
     {
-        $translations = $this->loadTranslationsForLocale($locale);
+        $translations = $this->loadTranslationsForLocale($chain[0]);
 
-        return $this->applyFallbackForAllGroups($translations, $locale, $defaultLocale);
+        foreach (array_slice($chain, 1) as $fallbackLocale) {
+            $fallbackTranslations = $this->loadTranslationsForLocale($fallbackLocale);
+
+            if ($fallbackTranslations === []) {
+                continue;
+            }
+
+            $translations = $this->mergeFallbackGroups($fallbackTranslations, $translations);
+        }
+
+        return $translations;
     }
 
     /**
      * @param  array<string>  $groups
+     * @param  array<int, string>  $chain  Ordered fallback locales, most specific first
      * @return array<string, mixed>
      *
      * @throws InvalidTranslationGroupException
      */
-    public function translationsForGroups(array $groups, string $locale, string $defaultLocale): array
+    public function translationsForGroups(array $groups, string $locale, array $chain): array
     {
         $translations = [];
 
@@ -45,9 +57,8 @@ final readonly class PhpTranslationDriver
 
             $groupTranslations = $this->applyFallbackForGroup(
                 $group,
-                $this->loadTranslationGroup($locale, $group),
-                $locale,
-                $defaultLocale,
+                $this->loadTranslationGroup($chain[0], $group),
+                $chain,
             );
 
             if ($groupTranslations !== null) {
@@ -59,17 +70,18 @@ final readonly class PhpTranslationDriver
     }
 
     /**
+     * @param  array<int, string>  $chain  Ordered fallback locales, most specific first
      * @return array<string, mixed>
      *
      * @throws InvalidTranslationGroupException
      */
-    public function translationGroup(string $group, string $locale, string $defaultLocale): array
+    public function translationGroup(string $group, string $locale, array $chain): array
     {
         $this->validateTranslationGroup($group);
 
-        $translations = $this->loadTranslationGroup($locale, $group);
+        $translations = $this->loadTranslationGroup($chain[0], $group);
 
-        return $this->applyFallbackForGroup($group, $translations, $locale, $defaultLocale) ?? [];
+        return $this->applyFallbackForGroup($group, $translations, $chain) ?? [];
     }
 
     /**
@@ -127,25 +139,6 @@ final readonly class PhpTranslationDriver
     }
 
     /**
-     * @param  array<string, mixed>  $translations
-     * @return array<string, mixed>
-     */
-    private function applyFallbackForAllGroups(array $translations, string $locale, string $defaultLocale): array
-    {
-        if ($defaultLocale === $locale) {
-            return $translations;
-        }
-
-        $fallbackTranslations = $this->loadTranslationsForLocale($defaultLocale);
-
-        if ($fallbackTranslations === []) {
-            return $translations;
-        }
-
-        return $this->mergeFallbackGroups($fallbackTranslations, $translations);
-    }
-
-    /**
      * @param  array<string, mixed>  $fallbackTranslations
      * @param  array<string, mixed>  $translations
      * @return array<string, mixed>
@@ -173,29 +166,34 @@ final readonly class PhpTranslationDriver
     }
 
     /**
-     * @param  array<string, mixed>  $translations
-     * @return array<string, mixed>
+     * @param  array<string, mixed>|null  $translations  Current-locale group translations, or null
+     * @param  array<int, string>  $chain  Ordered fallback locales, most specific first
+     * @return array<string, mixed>|null
      */
-    private function applyFallbackForGroup(string $group, ?array $translations, string $locale, string $defaultLocale): ?array
+    private function applyFallbackForGroup(string $group, ?array $translations, array $chain): ?array
     {
-        if ($defaultLocale === $locale) {
-            return $translations;
+        foreach (array_slice($chain, 1) as $fallbackLocale) {
+            $fallbackTranslations = $this->loadTranslationGroup($fallbackLocale, $group);
+
+            if ($fallbackTranslations === null) {
+                continue;
+            }
+
+            if ($fallbackTranslations === []) {
+                continue;
+            }
+
+            if ($translations === null) {
+                $translations = $fallbackTranslations;
+
+                continue;
+            }
+
+            $translations = $this->mergeFallbackValues($fallbackTranslations, $translations);
         }
 
-        $fallbackTranslations = $this->loadTranslationGroup($defaultLocale, $group);
-
-        if ($fallbackTranslations === null || $fallbackTranslations === []) {
-            return $translations ?? $fallbackTranslations;
-        }
-
-        if ($translations === null) {
-            return $fallbackTranslations;
-        }
-
-        /** @var array<string, mixed> $merged */
-        $merged = $this->mergeFallbackValues($fallbackTranslations, $translations);
-
-        return $merged;
+        /** @var array<string, mixed>|null $translations */
+        return $translations;
     }
 
     /**
