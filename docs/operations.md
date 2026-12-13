@@ -40,6 +40,40 @@ notes for Laravel Lingua.
 | Unresolved keys are not reported | Diagnostics are disabled | Set `diagnostics.enabled` to `true` in `config/lingua.php`. The translator hook registers during provider boot, so restart long-running workers after a change. |
 | Unresolved keys are reported but not logged | `diagnostics.log` is `false` | Set `diagnostics.log` to `true` or to a channel name. |
 
+### Translation catalog validation
+
+The `lingua:check` Artisan command validates translation catalogs across all
+configured locales by comparing each locale against the reference (default)
+locale. It helps catch translation drift before deployment and is straightforward
+to run in CI.
+
+```bash
+# Validate every supported locale against the reference locale
+php artisan lingua:check
+
+# Machine-readable output for CI
+php artisan lingua:check --format=json
+
+# Validate only a single locale
+php artisan lingua:check --locale=fr
+```
+
+The command detects:
+
+- Keys missing from a locale compared with the reference locale.
+- Extra keys that are not present in the reference locale.
+- Incompatible value types for matching keys.
+- Mismatches in named interpolation placeholders (for example, `:name`).
+
+It supports both the PHP and JSON translation drivers, respects `locales`,
+`default`, `excluded_groups`, and `translation_driver` from `config/lingua.php`,
+and uses the same catalog/key interpretation rules as runtime translation lookup
+(including literal dotted keys for the JSON driver). Catalogs are compared
+without the default-locale fallback so that missing keys can actually be detected.
+
+The command returns a non-zero exit code when validation finds errors. Use
+`--format=json` for machine-readable output suitable for CI.
+
 ## Security
 
 ### Translation-group names
