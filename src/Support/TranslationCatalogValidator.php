@@ -69,9 +69,20 @@ final readonly class TranslationCatalogValidator
         /** @var list<ValidationError> $errors */
         $errors = [];
 
+        // Load the reference catalog once so a loading failure is attributed to
+        // the reference locale rather than to every target locale.
+        $referenceCatalog = null;
+        try {
+            $referenceCatalog = $this->flattenCatalog($this->rawCatalog($reference));
+        } catch (Throwable $throwable) {
+            $errors[] = $this->fileError($reference, $throwable->getMessage());
+
+            return new ValidationResult($reference, $targets, $errors);
+        }
+
         foreach ($targets as $target) {
             try {
-                $errors = [...$errors, ...$this->compare($reference, $target)];
+                $errors = [...$errors, ...$this->compare($reference, $referenceCatalog, $target)];
             } catch (Throwable $exception) {
                 $errors[] = $this->fileError($target, $exception->getMessage());
             }
@@ -81,11 +92,11 @@ final readonly class TranslationCatalogValidator
     }
 
     /**
+     * @param  array<string, array{group: string|null, key: string, value: mixed}>  $referenceCatalog
      * @return list<ValidationError>
      */
-    private function compare(string $reference, string $locale): array
+    private function compare(string $reference, array $referenceCatalog, string $locale): array
     {
-        $referenceCatalog = $this->flattenCatalog($this->rawCatalog($reference));
         $localeCatalog = $this->flattenCatalog($this->rawCatalog($locale));
 
         $referenceKeys = array_keys($referenceCatalog);
@@ -195,7 +206,8 @@ final readonly class TranslationCatalogValidator
             $key,
             self::TYPE_PLACEHOLDER_MISMATCH,
             sprintf(
-                'Key "%s" has mismatched interpolation placeholders in "%s" (reference "%s").',
+                'Key "%s%s" has mismatched interpolation placeholders in "%s" (reference "%s").',
+                $group !== null ? $group.'.' : '',
                 $key,
                 $locale,
                 $reference,

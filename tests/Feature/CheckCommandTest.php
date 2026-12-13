@@ -122,6 +122,24 @@ describe('php driver', function (): void {
         expect($output)->toContain('4 error(s) found across 1 locale(s).');
     });
 
+    it('includes the group in placeholder mismatch messages', function (): void {
+        writeCheckPhpCatalog([
+            'messages' => ['greeting' => 'Hello :name!'],
+            'auth' => ['greeting' => 'Welcome!'],
+        ], 'en');
+        writeCheckPhpCatalog([
+            'messages' => ['greeting' => 'Bonjour!'],
+            'auth' => ['greeting' => 'Bienvenue!'],
+        ], 'fr');
+
+        [$exitCode, $output] = runCheck();
+
+        expect($exitCode)->toBe(1);
+        expect($output)->toContain('messages.greeting')
+            ->and($output)->toContain('auth.greeting')
+            ->and($output)->toContain('[placeholder_mismatch]');
+    });
+
     it('reports placeholder mismatches when a message has multiple placeholders', function (): void {
         writeCheckPhpCatalog([
             'messages' => ['greeting' => 'Hello :name, your order :order is ready.'],
@@ -308,6 +326,27 @@ describe('json driver', function (): void {
 
         expect($exitCode)->toBe(0);
         expect($output)->toContain('No translation catalog errors found');
+    });
+
+    it('attributes a malformed reference catalog to the reference locale once', function (): void {
+        config([
+            'lingua.translation_driver' => 'json',
+            'lingua.locales' => ['en', 'fr', 'es'],
+            'lingua.default' => 'en',
+        ]);
+
+        File::ensureDirectoryExists(lang_path());
+        File::put(lang_path('en.json'), '{not valid json');
+        writeCheckJsonCatalog(['welcome' => 'Bienvenue!'], 'fr');
+        writeCheckJsonCatalog(['welcome' => '¡Bienvenido!'], 'es');
+
+        [$exitCode, $output] = runCheck();
+
+        expect($exitCode)->toBe(1);
+        expect($output)->toContain('[file_error]')
+            ->and($output)->toContain('locale: en')
+            ->and(expect(str_contains($output, 'locale: fr'))->toBeFalse())
+            ->and(expect(str_contains($output, 'locale: es'))->toBeFalse());
     });
 
     it('treats a missing JSON file as an empty catalog', function (): void {
