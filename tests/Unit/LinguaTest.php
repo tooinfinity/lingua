@@ -1171,9 +1171,9 @@ describe('localeMetadata', function (): void {
             ->and($this->lingua->isRtl('ar'))->toBeTrue();
     });
 
-    it('cannot contradict the direction derived from rtl_locales', function (): void {
-        // English is not configured as RTL, so an explicit rtl metadata
-        // direction is normalized to the derived ltr direction.
+    it('honors an explicit LTR-to-RTL direction override and stays consistent', function (): void {
+        // English is not configured as RTL; an explicit rtl metadata direction
+        // is honored for metadata, direction, and isRtl alike.
         config([
             'lingua.locales' => ['en'],
             'lingua.rtl_locales' => [],
@@ -1181,12 +1181,67 @@ describe('localeMetadata', function (): void {
                 'en' => ['direction' => 'rtl'],
             ],
         ]);
+        $this->lingua->setLocale('en');
+
+        $payload = $this->lingua->payload();
+        $metadata = $this->lingua->localeMetadata();
+
+        expect($metadata['en']['direction'])->toBe('rtl')
+            ->and($payload['localeMetadata']['en']['direction'])->toBe('rtl')
+            ->and($payload['direction'])->toBe('rtl')
+            ->and($payload['isRtl'])->toBeTrue();
+    });
+
+    it('honors an explicit RTL-to-LTR direction override and stays consistent', function (): void {
+        // Arabic is configured as RTL; an explicit ltr metadata direction is
+        // honored for metadata, direction, and isRtl alike.
+        config([
+            'lingua.locales' => ['ar'],
+            'lingua.default' => 'ar',
+            'lingua.rtl_locales' => ['ar'],
+            'lingua.locale_metadata' => [
+                'ar' => ['direction' => 'ltr'],
+            ],
+        ]);
+        $this->lingua->setLocale('ar');
+
+        $payload = $this->lingua->payload();
+        $metadata = $this->lingua->localeMetadata();
+
+        expect($metadata['ar']['direction'])->toBe('ltr')
+            ->and($payload['localeMetadata']['ar']['direction'])->toBe('ltr')
+            ->and($payload['direction'])->toBe('ltr')
+            ->and($payload['isRtl'])->toBeFalse();
+    });
+
+    it('falls back to rtl_locales when metadata direction is omitted', function (): void {
+        config([
+            'lingua.locales' => ['en', 'ar'],
+            'lingua.rtl_locales' => ['ar'],
+            'lingua.locale_metadata' => [
+                'en' => [],
+                'ar' => [],
+            ],
+        ]);
 
         $metadata = $this->lingua->localeMetadata();
 
         expect($metadata['en']['direction'])->toBe('ltr')
-            ->and($metadata['en']['direction'])->toBe($this->lingua->getDirection('en'))
-            ->and($metadata['en']['direction'])->toBe($this->lingua->isRtl('en') ? 'rtl' : 'ltr');
+            ->and($metadata['ar']['direction'])->toBe('rtl');
+    });
+
+    it('falls back to rtl_locales when metadata direction is invalid', function (): void {
+        config([
+            'lingua.locales' => ['en'],
+            'lingua.rtl_locales' => [],
+            'lingua.locale_metadata' => [
+                'en' => ['direction' => 'invalid'],
+            ],
+        ]);
+
+        $metadata = $this->lingua->localeMetadata();
+
+        expect($metadata['en']['direction'])->toBe('ltr');
     });
 
     it('keeps an explicitly configured direction consistent when it matches rtl_locales', function (): void {
@@ -1216,11 +1271,12 @@ describe('localeMetadata', function (): void {
             ->and($payload['isRtl'])->toBeTrue();
     });
 
-    it('keeps payload direction consistent when metadata contradicts rtl_locales', function (): void {
-        // English is not configured as RTL; an explicit rtl metadata direction
-        // must not contradict the payload's direction/isRtl.
+    it('keeps payload direction consistent when metadata overrides rtl_locales', function (): void {
+        // An explicit metadata direction is honored for metadata, direction,
+        // and isRtl alike, so all three stay consistent.
         config([
             'lingua.locales' => ['en', 'ar'],
+            'lingua.rtl_locales' => ['ar'],
             'lingua.locale_metadata' => [
                 'en' => ['direction' => 'rtl'],
                 'ar' => ['direction' => 'ltr'],
@@ -1230,16 +1286,16 @@ describe('localeMetadata', function (): void {
 
         $payload = $this->lingua->payload();
 
-        expect($payload['localeMetadata']['en']['direction'])->toBe('ltr')
-            ->and($payload['direction'])->toBe('ltr')
-            ->and($payload['isRtl'])->toBeFalse();
+        expect($payload['localeMetadata']['en']['direction'])->toBe('rtl')
+            ->and($payload['direction'])->toBe('rtl')
+            ->and($payload['isRtl'])->toBeTrue();
 
         $this->lingua->setLocale('ar');
         $payload = $this->lingua->payload();
 
-        expect($payload['localeMetadata']['ar']['direction'])->toBe('rtl')
-            ->and($payload['direction'])->toBe('rtl')
-            ->and($payload['isRtl'])->toBeTrue();
+        expect($payload['localeMetadata']['ar']['direction'])->toBe('ltr')
+            ->and($payload['direction'])->toBe('ltr')
+            ->and($payload['isRtl'])->toBeFalse();
     });
 });
 

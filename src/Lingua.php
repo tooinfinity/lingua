@@ -372,13 +372,22 @@ final readonly class Lingua
             $translations = $this->loadGroupsForLocale($groupsToLoad, $locale);
         }
 
+        $localeMetadata = $this->localeMetadata();
+
+        // The active locale's metadata direction is authoritative for the
+        // payload's direction and isRtl fields, so all three stay consistent.
+        // When no direction override is configured, this falls back to
+        // getDirection() / isRtl(), preserving existing RTL behavior.
+        $direction = $localeMetadata[$locale]['direction'] ?? $this->getDirection($locale);
+        $isRtl = $direction === 'rtl';
+
         $payload = [
             'locale' => $locale,
             'locales' => $this->supportedLocales(),
             'translations' => $translations,
-            'direction' => $this->getDirection($locale),
-            'isRtl' => $this->isRtl($locale),
-            'localeMetadata' => $this->localeMetadata(),
+            'direction' => $direction,
+            'isRtl' => $isRtl,
+            'localeMetadata' => $localeMetadata,
         ];
 
         if (Route::has('lingua.locale.update')) {
@@ -396,10 +405,9 @@ final readonly class Lingua
      * unsupported locales are ignored. Missing optional fields fall back to
      * predictable defaults: `display_name` and `native_name` default to the
      * locale code, and `direction` defaults to the direction derived from
-     * `lingua.rtl_locales`. An explicitly configured direction never
-     * contradicts {@see getDirection()}: `lingua.rtl_locales` stays
-     * authoritative, so metadata direction always matches the payload's
-     * `direction` and `isRtl`.
+     * `lingua.rtl_locales`. A valid configured `direction` is honored; in the
+     * payload it is used for `direction`, `isRtl`, and `localeMetadata` alike,
+     * so all three stay consistent.
      *
      * @return array<string, array{displayName: string, nativeName: string, direction: string}>
      *
@@ -733,10 +741,9 @@ final readonly class Lingua
     /**
      * Normalize one locale's metadata entry, applying documented defaults.
      *
-     * The configured direction never contradicts {@see getDirection()}: if an
-     * explicit `direction` disagrees with the direction derived from
-     * `lingua.rtl_locales`, the derived direction wins so the metadata stays
-     * consistent with the payload's `direction` and `isRtl` fields.
+     * A valid configured `direction` is honored and stays consistent with the
+     * payload's `direction` and `isRtl` fields; when omitted or invalid, the
+     * direction derived from `lingua.rtl_locales` is used instead.
      *
      * @param  array<string, mixed>  $entry
      * @return array{displayName: string, nativeName: string, direction: string}
@@ -758,9 +765,10 @@ final readonly class Lingua
             $nativeName = $locale;
         }
 
-        // `lingua.rtl_locales` stays authoritative: an explicitly configured
-        // direction cannot contradict the direction derived from it.
-        $direction = $this->getDirection($locale);
+        $direction = $entry['direction'] ?? null;
+        if (! is_string($direction) || ! in_array($direction, ['ltr', 'rtl'], true)) {
+            $direction = $this->getDirection($locale);
+        }
 
         return [
             'displayName' => $displayName,
