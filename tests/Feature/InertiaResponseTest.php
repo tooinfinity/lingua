@@ -34,7 +34,11 @@ it('uses Laravel active locale for lazy Inertia payload after downstream locale 
         ->assertJsonPath('props.lingua.locale', 'ar')
         ->assertJsonPath('props.lingua.translations.auth.login', 'دخول')
         ->assertJsonPath('props.lingua.direction', 'rtl')
-        ->assertJsonPath('props.lingua.isRtl', true);
+        ->assertJsonPath('props.lingua.isRtl', true)
+        ->assertJsonPath('props.lingua.localeMetadata.ar.displayName', 'ar')
+        ->assertJsonPath('props.lingua.localeMetadata.ar.direction', 'rtl')
+        ->assertJsonPath('props.lingua.localeMetadata.en.displayName', 'en')
+        ->assertJsonPath('props.lingua.localeMetadata.en.direction', 'ltr');
 });
 
 it('serializes Lingua shared props in full and partial Inertia responses after locale switching', function (): void {
@@ -48,7 +52,7 @@ it('serializes Lingua shared props in full and partial Inertia responses after l
         ->assertJsonPath('props.message', 'Page prop')
         ->assertJsonStructure([
             'props' => [
-                'lingua' => ['locale', 'locales', 'translations', 'direction', 'isRtl'],
+                'lingua' => ['locale', 'locales', 'translations', 'direction', 'isRtl', 'localeMetadata'],
             ],
         ])
         ->assertJsonPath('props.lingua.locale', 'en')
@@ -67,7 +71,11 @@ it('serializes Lingua shared props in full and partial Inertia responses after l
         ->assertJsonPath('props.lingua.locale', 'ar')
         ->assertJsonPath('props.lingua.translations.auth.login', 'دخول')
         ->assertJsonPath('props.lingua.direction', 'rtl')
-        ->assertJsonPath('props.lingua.isRtl', true);
+        ->assertJsonPath('props.lingua.isRtl', true)
+        ->assertJsonPath('props.lingua.localeMetadata.ar.displayName', 'ar')
+        ->assertJsonPath('props.lingua.localeMetadata.ar.direction', 'rtl')
+        ->assertJsonPath('props.lingua.localeMetadata.en.displayName', 'en')
+        ->assertJsonPath('props.lingua.localeMetadata.en.direction', 'ltr');
 
     $partialResponse = $this->get('/inertia-lingua', [
         ...$headers,
@@ -80,12 +88,16 @@ it('serializes Lingua shared props in full and partial Inertia responses after l
         ->assertJsonPath('component', 'Test/Lingua')
         ->assertJsonStructure([
             'props' => [
-                'lingua' => ['locale', 'locales', 'translations', 'direction', 'isRtl'],
+                'lingua' => ['locale', 'locales', 'translations', 'direction', 'isRtl', 'localeMetadata'],
             ],
         ])
         ->assertJsonPath('props.lingua.locale', 'ar')
         ->assertJsonPath('props.lingua.locales', ['en', 'ar'])
         ->assertJsonPath('props.lingua.translations.auth.login', 'دخول')
         ->assertJsonPath('props.lingua.direction', 'rtl')
-        ->assertJsonPath('props.lingua.isRtl', true);
+        ->assertJsonPath('props.lingua.isRtl', true)
+        ->assertJsonPath('props.lingua.localeMetadata.ar.displayName', 'ar')
+        ->assertJsonPath('props.lingua.localeMetadata.ar.direction', 'rtl')
+        ->assertJsonPath('props.lingua.localeMetadata.en.displayName', 'en')
+        ->assertJsonPath('props.lingua.localeMetadata.en.direction', 'ltr');
 });

@@ -295,7 +295,10 @@ shares that same value under the `lingua` key of every Inertia page:
   "locales": ["en", "fr", "es"],
   "translations": { "messages": { "welcome": "Welcome!" } },
   "direction": "ltr",
-  "isRtl": false
+  "isRtl": false,
+  "localeMetadata": {
+    "en": { "displayName": "English", "nativeName": "English", "direction": "ltr" }
+  }
 }
 ```
 

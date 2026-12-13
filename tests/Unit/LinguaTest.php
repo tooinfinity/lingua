@@ -970,10 +970,28 @@ describe('payload', function (): void {
                 ],
                 'direction' => $this->lingua->getDirection(),
                 'isRtl' => $this->lingua->isRtl(),
+                'localeMetadata' => [
+                    'en' => [
+                        'displayName' => 'en',
+                        'nativeName' => 'en',
+                        'direction' => 'ltr',
+                    ],
+                    'fr' => [
+                        'displayName' => 'fr',
+                        'nativeName' => 'fr',
+                        'direction' => 'ltr',
+                    ],
+                    'ar' => [
+                        'displayName' => 'ar',
+                        'nativeName' => 'ar',
+                        'direction' => 'rtl',
+                    ],
+                ],
                 'localeSwitchEndpoint' => '/locale',
             ])
                 ->and($payload['direction'])->toBe('rtl')
-                ->and($payload['isRtl'])->toBeTrue();
+                ->and($payload['isRtl'])->toBeTrue()
+                ->and($payload['localeMetadata']['ar']['direction'])->toBe('rtl');
         } finally {
             File::deleteDirectory(lang_path());
         }
@@ -1005,6 +1023,177 @@ describe('payload', function (): void {
         } finally {
             File::deleteDirectory(lang_path());
         }
+    });
+});
+
+describe('localeMetadata', function (): void {
+    it('returns defaulted metadata for all supported locales when none is configured', function (): void {
+        config(['lingua.locales' => ['en', 'fr', 'ar']]);
+
+        $metadata = $this->lingua->localeMetadata();
+
+        expect($metadata)->toHaveKeys(['en', 'fr', 'ar'])
+            ->and($metadata['en'])->toBe([
+                'displayName' => 'en',
+                'nativeName' => 'en',
+                'direction' => 'ltr',
+            ])
+            ->and($metadata['fr'])->toBe([
+                'displayName' => 'fr',
+                'nativeName' => 'fr',
+                'direction' => 'ltr',
+            ])
+            ->and($metadata['ar'])->toBe([
+                'displayName' => 'ar',
+                'nativeName' => 'ar',
+                'direction' => 'rtl',
+            ]);
+    });
+
+    it('uses configured metadata for supported locales', function (): void {
+        config([
+            'lingua.locales' => ['en', 'ar'],
+            'lingua.locale_metadata' => [
+                'en' => [
+                    'display_name' => 'English',
+                    'native_name' => 'English',
+                    'direction' => 'ltr',
+                ],
+                'ar' => [
+                    'display_name' => 'Arabic',
+                    'native_name' => 'العربية',
+                    'direction' => 'rtl',
+                ],
+            ],
+        ]);
+
+        $metadata = $this->lingua->localeMetadata();
+
+        expect($metadata)->toBe([
+            'en' => [
+                'displayName' => 'English',
+                'nativeName' => 'English',
+                'direction' => 'ltr',
+            ],
+            'ar' => [
+                'displayName' => 'Arabic',
+                'nativeName' => 'العربية',
+                'direction' => 'rtl',
+            ],
+        ]);
+    });
+
+    it('applies documented defaults for omitted metadata fields', function (): void {
+        config([
+            'lingua.locales' => ['fr'],
+            'lingua.locale_metadata' => [
+                'fr' => [
+                    'display_name' => 'French',
+                ],
+            ],
+        ]);
+
+        $metadata = $this->lingua->localeMetadata();
+
+        expect($metadata['fr'])->toBe([
+            'displayName' => 'French',
+            'nativeName' => 'fr',
+            'direction' => 'ltr',
+        ]);
+    });
+
+    it('falls back to defaults when metadata values are not strings', function (): void {
+        config([
+            'lingua.locales' => ['en'],
+            'lingua.locale_metadata' => [
+                'en' => [
+                    'display_name' => 123,
+                    'native_name' => null,
+                    'direction' => 'invalid',
+                ],
+            ],
+        ]);
+
+        $metadata = $this->lingua->localeMetadata();
+
+        expect($metadata['en'])->toBe([
+            'displayName' => 'en',
+            'nativeName' => 'en',
+            'direction' => 'ltr',
+        ]);
+    });
+
+    it('ignores metadata entries for unsupported locales', function (): void {
+        config([
+            'lingua.locales' => ['en'],
+            'lingua.locale_metadata' => [
+                'en' => ['display_name' => 'English'],
+                'de' => ['display_name' => 'Deutsch'],
+            ],
+        ]);
+
+        $metadata = $this->lingua->localeMetadata();
+
+        expect($metadata)->toHaveKeys(['en'])
+            ->and($metadata)->not->toHaveKey('de')
+            ->and($metadata['en']['displayName'])->toBe('English');
+    });
+
+    it('normalizes hyphenated metadata keys to match supported locales', function (): void {
+        config([
+            'lingua.locales' => ['en_US', 'fr_FR'],
+            'lingua.locale_metadata' => [
+                'en-US' => ['display_name' => 'English'],
+                'fr-FR' => ['native_name' => 'français'],
+            ],
+        ]);
+
+        $metadata = $this->lingua->localeMetadata();
+
+        expect($metadata)->toHaveKeys(['en_US', 'fr_FR'])
+            ->and($metadata['en_US']['displayName'])->toBe('English')
+            ->and($metadata['en_US']['nativeName'])->toBe('en_US')
+            ->and($metadata['fr_FR']['nativeName'])->toBe('français')
+            ->and($metadata['fr_FR']['displayName'])->toBe('fr_FR');
+    });
+
+    it('derives direction defaults from rtl_locales matching direction and isRtl', function (): void {
+        config([
+            'lingua.locales' => ['en', 'ar'],
+            'lingua.rtl_locales' => ['ar'],
+        ]);
+
+        $metadata = $this->lingua->localeMetadata();
+
+        expect($metadata['en']['direction'])->toBe('ltr')
+            ->and($metadata['ar']['direction'])->toBe('rtl')
+            ->and($this->lingua->isRtl('en'))->toBeFalse()
+            ->and($this->lingua->isRtl('ar'))->toBeTrue();
+    });
+
+    it('honors an explicitly configured direction per locale', function (): void {
+        config([
+            'lingua.locales' => ['en'],
+            'lingua.rtl_locales' => [],
+            'lingua.locale_metadata' => [
+                'en' => ['direction' => 'rtl'],
+            ],
+        ]);
+
+        expect($this->lingua->localeMetadata()['en']['direction'])->toBe('rtl');
+    });
+
+    it('is included in the payload for every supported locale', function (): void {
+        config(['lingua.locales' => ['en', 'ar']]);
+        $this->lingua->setLocale('ar');
+
+        $payload = $this->lingua->payload();
+
+        expect($payload)->toHaveKey('localeMetadata')
+            ->and($payload['localeMetadata'])->toHaveKeys(['en', 'ar'])
+            ->and($payload['localeMetadata']['ar']['direction'])->toBe('rtl')
+            ->and($payload['direction'])->toBe('rtl')
+            ->and($payload['isRtl'])->toBeTrue();
     });
 });
 

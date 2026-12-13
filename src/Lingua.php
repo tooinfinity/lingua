@@ -336,7 +336,7 @@ final readonly class Lingua
      * but remain available through the server-side translation APIs.
      *
      * @param  array<string>|null  $groups
-     * @return array{locale: string, locales: array<string>, translations: array<string, mixed>, direction: string, isRtl: bool, localeSwitchEndpoint?: string}
+     * @return array{locale: string, locales: array<string>, translations: array<string, mixed>, direction: string, isRtl: bool, localeSwitchEndpoint?: string, localeMetadata: array<string, array{displayName: string, nativeName: string, direction: string}>}
      *
      * @throws BindingResolutionException
      * @throws FileNotFoundException
@@ -378,6 +378,7 @@ final readonly class Lingua
             'translations' => $translations,
             'direction' => $this->getDirection($locale),
             'isRtl' => $this->isRtl($locale),
+            'localeMetadata' => $this->localeMetadata(),
         ];
 
         if (Route::has('lingua.locale.update')) {
@@ -385,6 +386,47 @@ final readonly class Lingua
         }
 
         return $payload;
+    }
+
+    /**
+     * Get normalized display metadata for every supported locale.
+     *
+     * Metadata is limited to supported locales and never implicitly enables a
+     * locale — `lingua.locales` remains the source of truth. Entries for
+     * unsupported locales are ignored. Missing optional fields fall back to
+     * predictable defaults: `display_name` and `native_name` default to the
+     * locale code, and `direction` defaults to the direction derived from
+     * `lingua.rtl_locales`, matching the payload's `direction` and `isRtl`.
+     *
+     * @return array<string, array{displayName: string, nativeName: string, direction: string}>
+     *
+     * @throws BindingResolutionException
+     */
+    public function localeMetadata(): array
+    {
+        /** @var ConfigRepository $config */
+        $config = $this->app->make(ConfigRepository::class);
+
+        /** @var array<string, mixed> $configured */
+        $configured = $config->get('lingua.locale_metadata', []);
+
+        // Normalize configured keys so hyphenated codes (en-US) match the
+        // canonical underscore representation used by supported locales.
+        $normalizedConfigured = [];
+
+        foreach ($configured as $key => $entry) {
+            $normalizedConfigured[$this->normalizeLocale($key)] = $entry;
+        }
+
+        $metadata = [];
+
+        foreach ($this->supportedLocales() as $locale) {
+            /** @var array<string, mixed> $entry */
+            $entry = (array) ($normalizedConfigured[$locale] ?? []);
+            $metadata[$locale] = $this->normalizeLocaleMetadata($locale, $entry);
+        }
+
+        return $metadata;
     }
 
     /**
@@ -683,5 +725,40 @@ final readonly class Lingua
         }
 
         return $normalized;
+    }
+
+    /**
+     * Normalize one locale's metadata entry, applying documented defaults.
+     *
+     * @param  array<string, mixed>  $entry
+     * @return array{displayName: string, nativeName: string, direction: string}
+     */
+    private function normalizeLocaleMetadata(string $locale, array $entry): array
+    {
+        $displayName = array_key_exists('display_name', $entry)
+            ? $entry['display_name']
+            : $locale;
+        $nativeName = array_key_exists('native_name', $entry)
+            ? $entry['native_name']
+            : $locale;
+        $direction = $entry['direction'] ?? null;
+
+        if (! is_string($displayName)) {
+            $displayName = $locale;
+        }
+
+        if (! is_string($nativeName)) {
+            $nativeName = $locale;
+        }
+
+        if (! is_string($direction) || ! in_array($direction, ['ltr', 'rtl'], true)) {
+            $direction = $this->getDirection($locale);
+        }
+
+        return [
+            'displayName' => $displayName,
+            'nativeName' => $nativeName,
+            'direction' => $direction,
+        ];
     }
 }

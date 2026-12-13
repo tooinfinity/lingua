@@ -44,7 +44,24 @@ unless an explicit locale is supplied:
     }
   },
   "direction": "ltr",
-  "isRtl": false
+  "isRtl": false,
+  "localeMetadata": {
+    "en": {
+      "displayName": "English",
+      "nativeName": "English",
+      "direction": "ltr"
+    },
+    "fr": {
+      "displayName": "French",
+      "nativeName": "français",
+      "direction": "ltr"
+    },
+    "es": {
+      "displayName": "Spanish",
+      "nativeName": "español",
+      "direction": "ltr"
+    }
+  }
 }
 ```
 
@@ -55,6 +72,7 @@ unless an explicit locale is supplied:
 | `translations` | recursive JSON-compatible values | Translation groups keyed by group name (PHP driver) or a translation map (JSON driver); nested maps, lists, and scalar leaves are preserved |
 | `direction` | `'ltr' \| 'rtl'` | Text direction for the current locale |
 | `isRtl` | `boolean` | Whether the current locale is right-to-left |
+| `localeMetadata` | `object` | Display metadata keyed by locale code, limited to supported locales. Each value has `displayName`, `nativeName`, and `direction`; omitted fields fall back to documented defaults in `config/lingua.php` |
 | `localeSwitchEndpoint` | `string` (optional) | Registered locale-switch route URL, including any configured prefix; included when the route exists |
 
 The `translations` shape depends on the configured `translation_driver`:
@@ -114,6 +132,40 @@ See the [React adapter documentation](../packages/lingua-react/README.md) for th
 framework-specific API reference (`__`, `locale`, `locales`, `direction`,
 `isRtl`, TypeScript types, and usage examples). Core documentation deliberately
 does not duplicate React-specific hooks or components.
+
+## Rendering a locale switcher
+
+The `localeMetadata` payload exposes display metadata for every supported
+locale, so a locale switcher can render native labels without the application
+maintaining its own locale configuration:
+
+```php
+$payload = app(\TooInfinity\Lingua\Lingua::class)->payload();
+
+// Example switcher markup, driven by the shared payload:
+//
+// <ul>
+//   {foreach $payload['localeMetadata'] as $code => $meta}
+//     <li>
+//       <button
+//         :disabled="{$code === $payload['locale']}"
+//         dir="{$meta['direction']}"
+//       >
+//         {$meta['displayName'] ?? $code}
+//       </button>
+//     </li>
+//   {/endforeach}
+// </ul>
+```
+
+Each metadata value has `displayName`, `nativeName`, and `direction`. Fields
+omitted from `config('lingua.locale_metadata')` fall back to documented
+defaults, so every supported locale always has a usable label and a direction
+consistent with the payload's `direction` and `isRtl` fields.
+
+Metadata is scoped to supported locales: entries for unsupported locales are
+never exposed, and configuring metadata does not implicitly enable a locale —
+`lingua.locales` remains the source of truth.
 
 ## Locale switching
 
