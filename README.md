@@ -260,6 +260,30 @@ Lingua::translationGroup('auth');
 // ['login' => 'Connexion', 'logout' => 'Logout']
 ```
 
+### Configurable fallback locale chains
+
+For finer control, you can configure ordered fallback locales per locale via
+`config('lingua.fallbacks')`. When a key is missing in the current locale,
+Lingua tries each configured fallback in order, stopping at the first locale
+that defines it. The configured default locale is the terminal fallback unless
+it is already part of the chain. Locale codes are normalized like
+`lingua.locales` (so `fr-CA` matches `fr_CA`), and chains are de-duplicated to
+prevent circular fallback loops.
+
+```php
+// config/lingua.php
+'fallbacks' => [
+    'fr_CA' => ['fr', 'en'],
+    'pt_BR' => ['pt', 'en'],
+],
+```
+
+With no chain configured, only the default locale is used as the fallback,
+preserving the existing behavior. This applies to both the PHP and JSON
+translation drivers. See the
+[locale resolution guide](./docs/locale-resolution.md#configurable-fallback-locale-chains)
+for details.
+
 ## Inertia Page-Prop Contract
 
 `Lingua::payload()` returns the framework-neutral payload. The middleware

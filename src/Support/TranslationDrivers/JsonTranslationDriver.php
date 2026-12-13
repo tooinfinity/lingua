@@ -21,33 +21,35 @@ final readonly class JsonTranslationDriver
     public function __construct(private Application $app) {}
 
     /**
+     * @param  array<int, string>  $chain  Ordered fallback locales, most specific first
      * @return array<string, mixed>
      *
      * @throws FileNotFoundException
      * @throws MalformedTranslationFileException
      */
-    public function translationsForLocale(string $locale, string $defaultLocale): array
+    public function translationsForLocale(string $locale, array $chain): array
     {
-        $translations = $this->loadTranslationsForLocale($locale);
+        $translations = $this->loadTranslationsForLocale($chain[0]);
 
-        if ($defaultLocale === $locale) {
-            return $translations instanceof stdClass ? $this->convertJsonObjectToArray($translations) : [];
+        foreach (array_slice($chain, 1) as $fallbackLocale) {
+            $fallbackTranslations = $this->loadTranslationsForLocale($fallbackLocale);
+
+            if (! $fallbackTranslations instanceof stdClass) {
+                continue;
+            }
+
+            if (! $translations instanceof stdClass) {
+                $translations = $fallbackTranslations;
+
+                continue;
+            }
+
+            /** @var stdClass $merged */
+            $merged = $this->mergeFallbackValues($fallbackTranslations, $translations);
+            $translations = $merged;
         }
 
-        $fallbackTranslations = $this->loadTranslationsForLocale($defaultLocale);
-
-        if (! $fallbackTranslations instanceof stdClass) {
-            return $translations instanceof stdClass ? $this->convertJsonObjectToArray($translations) : [];
-        }
-
-        if (! $translations instanceof stdClass) {
-            return $this->convertJsonObjectToArray($fallbackTranslations);
-        }
-
-        /** @var stdClass $merged */
-        $merged = $this->mergeFallbackValues($fallbackTranslations, $translations);
-
-        return $this->convertJsonObjectToArray($merged);
+        return $translations instanceof stdClass ? $this->convertJsonObjectToArray($translations) : [];
     }
 
     /**

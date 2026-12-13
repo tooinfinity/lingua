@@ -28,7 +28,7 @@ PHP);
 
     $driver = new PhpTranslationDriver($this->app);
 
-    expect($driver->translationsForLocale('fr', 'en'))->toBe([
+    expect($driver->translationsForLocale('fr', ['fr', 'en']))->toBe([
         'common' => [
             'nested' => [
                 'translated' => 'Traduit',
@@ -50,7 +50,7 @@ it('uses the fallback group when the current-locale group is missing', function 
 
     $driver = new PhpTranslationDriver($this->app);
 
-    expect($driver->translationGroup('fallback', 'fr', 'en'))->toBe([
+    expect($driver->translationGroup('fallback', 'fr', ['fr', 'en']))->toBe([
         'key' => 'Default',
     ]);
 });
@@ -80,19 +80,37 @@ PHP);
 
     $driver = new PhpTranslationDriver($this->app);
 
-    expect($driver->translationsForLocale('fr', 'en'))->toBe([
+    expect($driver->translationsForLocale('fr', ['fr', 'en']))->toBe([
         'common' => [
             'section' => [],
             'items' => [],
         ],
         'empty' => [],
     ])
-        ->and($driver->translationGroup('empty', 'fr', 'en'))->toBe([])
-        ->and($driver->translationGroup('common', 'fr', 'en'))->toBe([
+        ->and($driver->translationGroup('empty', 'fr', ['fr', 'en']))->toBe([])
+        ->and($driver->translationGroup('common', 'fr', ['fr', 'en']))->toBe([
             'section' => [],
             'items' => [],
         ])
-        ->and($driver->translationsForGroups(['empty'], 'fr', 'en'))->toBe([
+        ->and($driver->translationsForGroups(['empty'], 'fr', ['fr', 'en']))->toBe([
             'empty' => [],
         ]);
+});
+
+it('skips an empty fallback group file instead of clearing current translations', function (): void {
+    config([
+        'lingua.locales' => ['en', 'fr'],
+        'lingua.default' => 'en',
+    ]);
+
+    File::ensureDirectoryExists(lang_path('en'));
+    File::ensureDirectoryExists(lang_path('fr'));
+    File::put(lang_path('fr').'/common.php', '<?php return ["title" => "Titre"];');
+    File::put(lang_path('en').'/common.php', '<?php return [];');
+
+    $driver = new PhpTranslationDriver($this->app);
+
+    expect($driver->translationGroup('common', 'fr', ['fr', 'en']))->toBe([
+        'title' => 'Titre',
+    ]);
 });

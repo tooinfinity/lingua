@@ -26,7 +26,7 @@ it('loads JSON maps and applies JSON fallback behavior directly', function (): v
 
     $driver = new JsonTranslationDriver($this->app);
 
-    expect($driver->translationsForLocale('fr', 'en'))->toBe([
+    expect($driver->translationsForLocale('fr', ['fr', 'en']))->toBe([
         'nested' => [
             'translated' => 'Traduit',
             'fallback' => 'Default fallback',
@@ -51,7 +51,7 @@ JSON);
 
     $driver = new JsonTranslationDriver($this->app);
 
-    expect($driver->translationsForLocale('fr', 'en'))->toBe([
+    expect($driver->translationsForLocale('fr', ['fr', 'en']))->toBe([
         'section' => [],
         'items' => ['one', 'two'],
         'fallback' => 'Default value',
@@ -71,7 +71,7 @@ it('treats an explicitly empty JSON translation map as an override', function ()
 
     $driver = new JsonTranslationDriver($this->app);
 
-    expect($driver->translationsForLocale('fr', 'en'))->toBe([]);
+    expect($driver->translationsForLocale('fr', ['fr', 'en']))->toBe([]);
 });
 
 it('uses fallback JSON translations when the current-locale file is missing', function (): void {
@@ -85,7 +85,7 @@ it('uses fallback JSON translations when the current-locale file is missing', fu
 
     $driver = new JsonTranslationDriver($this->app);
 
-    expect($driver->translationsForLocale('fr', 'en'))->toBe([
+    expect($driver->translationsForLocale('fr', ['fr', 'en']))->toBe([
         'fallback' => 'Default value',
     ]);
 });
@@ -101,7 +101,7 @@ it('returns current JSON translations when the fallback file is missing', functi
 
     $driver = new JsonTranslationDriver($this->app);
 
-    expect($driver->translationsForLocale('fr', 'en'))->toBe([
+    expect($driver->translationsForLocale('fr', ['fr', 'en']))->toBe([
         'current' => 'Locale value',
     ]);
 });
@@ -114,5 +114,5 @@ it('returns an empty map when both JSON translation files are missing', function
 
     $driver = new JsonTranslationDriver($this->app);
 
-    expect($driver->translationsForLocale('fr', 'en'))->toBe([]);
+    expect($driver->translationsForLocale('fr', ['fr', 'en']))->toBe([]);
 });

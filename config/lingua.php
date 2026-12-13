@@ -27,6 +27,36 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Fallback Locale Chains
+    |--------------------------------------------------------------------------
+    |
+    | Configure ordered fallback locales for a requested locale. When a
+    | translation key is missing in the requested locale, Lingua tries each
+    | configured fallback locale in order before reaching the default locale.
+    | Keys are matched and returned from the first locale in the chain that
+    | defines them.
+    |
+    | Locale codes are normalized the same way as `lingua.locales` (for example,
+    | 'fr-CA' becomes 'fr_CA'), so you may write either spelling in keys and
+    | values. Only the requested locale's own chain is consulted; fallback
+    | locales are not recursively expanded. Chains are de-duplicated while
+    | preserving order, so circular chains cannot cause unbounded resolution.
+    |
+    | Example:
+    |
+    | 'fallbacks' => [
+    |     'fr_CA' => ['fr', 'en'],
+    |     'pt_BR' => ['pt', 'en'],
+    | ],
+    |
+    | When no chain is configured for a locale, only the default locale is used
+    | as the fallback, preserving the existing behavior.
+    |
+    */
+    'fallbacks' => [],
+
+    /*
+    |--------------------------------------------------------------------------
     | Resolver Configuration
     |--------------------------------------------------------------------------
     |
