@@ -206,6 +206,44 @@ describe('applyReplacements (literal-safe placeholder interpolation)', () => {
       applyReplacements(':name', { name: 'Jane', name_count: 3 })
     ).toBe('Jane');
   });
+
+  it('inserts a placeholder-looking replacement value literally (single pass)', () => {
+    expect(applyReplacements(':a :b', { a: ':b', b: 'done' })).toBe(':b done');
+    expect(applyReplacements(':a :b', { b: 'done', a: ':b' })).toBe(':b done');
+    expect(applyReplacements(':b :a', { a: ':b', b: 'done' })).toBe('done :b');
+  });
+
+  it('keeps placeholder-looking replacement values literal across repeated placeholders', () => {
+    expect(applyReplacements(':a :a', { a: ':b' })).toBe(':b :b');
+    expect(applyReplacements(':a :b :a', { a: ':b', b: 'done' })).toBe(
+      ':b done :b'
+    );
+  });
+
+  it('produces the same result regardless of replacement object key order', () => {
+    const reversed = { b: 'done', a: ':b' };
+    expect(applyReplacements(':a :b', { a: ':b', b: 'done' })).toBe(
+      applyReplacements(':a :b', reversed)
+    );
+    expect(applyReplacements(':a :b :a', { a: ':b', b: 'done' })).toBe(
+      applyReplacements(':a :b :a', reversed)
+    );
+    expect(
+      applyReplacements(':name_count and :name', { name: 'Jane', name_count: 3 })
+    ).toBe(
+      applyReplacements(':name_count and :name', { name_count: 3, name: 'Jane' })
+    );
+  });
+
+  it('resolves case-variant collisions deterministically regardless of key order', () => {
+    const first = { name: 'lower', Name: 'upper' };
+    const second = { Name: 'upper', name: 'lower' };
+
+    expect(applyReplacements(':Name', first)).toBe(applyReplacements(':Name', second));
+    expect(applyReplacements(':Name', first)).toBe('upper');
+    expect(applyReplacements(':name', first)).toBe('lower');
+    expect(applyReplacements(':NAME', first)).toBe(applyReplacements(':NAME', second));
+  });
 });
 
 describe('useTranslations', () => {
