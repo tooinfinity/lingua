@@ -396,7 +396,10 @@ final readonly class Lingua
      * unsupported locales are ignored. Missing optional fields fall back to
      * predictable defaults: `display_name` and `native_name` default to the
      * locale code, and `direction` defaults to the direction derived from
-     * `lingua.rtl_locales`, matching the payload's `direction` and `isRtl`.
+     * `lingua.rtl_locales`. An explicitly configured direction never
+     * contradicts {@see getDirection()}: `lingua.rtl_locales` stays
+     * authoritative, so metadata direction always matches the payload's
+     * `direction` and `isRtl`.
      *
      * @return array<string, array{displayName: string, nativeName: string, direction: string}>
      *
@@ -730,6 +733,11 @@ final readonly class Lingua
     /**
      * Normalize one locale's metadata entry, applying documented defaults.
      *
+     * The configured direction never contradicts {@see getDirection()}: if an
+     * explicit `direction` disagrees with the direction derived from
+     * `lingua.rtl_locales`, the derived direction wins so the metadata stays
+     * consistent with the payload's `direction` and `isRtl` fields.
+     *
      * @param  array<string, mixed>  $entry
      * @return array{displayName: string, nativeName: string, direction: string}
      */
@@ -741,7 +749,6 @@ final readonly class Lingua
         $nativeName = array_key_exists('native_name', $entry)
             ? $entry['native_name']
             : $locale;
-        $direction = $entry['direction'] ?? null;
 
         if (! is_string($displayName)) {
             $displayName = $locale;
@@ -751,9 +758,9 @@ final readonly class Lingua
             $nativeName = $locale;
         }
 
-        if (! is_string($direction) || ! in_array($direction, ['ltr', 'rtl'], true)) {
-            $direction = $this->getDirection($locale);
-        }
+        // `lingua.rtl_locales` stays authoritative: an explicitly configured
+        // direction cannot contradict the direction derived from it.
+        $direction = $this->getDirection($locale);
 
         return [
             'displayName' => $displayName,
