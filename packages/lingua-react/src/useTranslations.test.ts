@@ -263,6 +263,12 @@ describe('useTranslations', () => {
     expect(result.current.__('auth.login')).toBe('تسجيل الدخول');
     expect(result.current.__('values.quantity')).toBe('values.quantity');
     expect(result.current.__('values.items')).toBe('values.items');
+    expect(result.current.localeMetadata).toEqual(linguaContractFixture.localeMetadata);
+    expect(result.current.localeMetadata.ar.displayName).toBe('Arabic');
+    expect(result.current.localeMetadata.ar.nativeName).toBe('العربية');
+    expect(result.current.localeMetadata.ar.direction).toBe('rtl');
+    expect(result.current.localeMetadata.en.displayName).toBe('English');
+    expect(result.current.localeMetadata.en.direction).toBe('ltr');
   });
 
   beforeEach(() => {
@@ -300,6 +306,44 @@ describe('useTranslations', () => {
       expect(result.current.locales).toEqual(['en', 'fr', 'ar']);
       expect(result.current.direction).toBe('rtl');
       expect(result.current.isRtl).toBe(true);
+    });
+
+    it('exposes locale metadata from the payload', () => {
+      const { result } = renderHookWith(
+        linguaPageProps(
+          makeLingua({
+            localeMetadata: {
+              ar: { displayName: 'Arabic', nativeName: 'العربية', direction: 'rtl' },
+            },
+          })
+        )
+      );
+      expect(result.current.localeMetadata).toEqual({
+        ar: { displayName: 'Arabic', nativeName: 'العربية', direction: 'rtl' },
+      });
+      expect(result.current.localeMetadata.ar.displayName).toBe('Arabic');
+      expect(result.current.localeMetadata.ar.direction).toBe('rtl');
+    });
+
+    it('falls back to an empty object for locale metadata in older payloads', () => {
+      const lingua = makeLingua();
+      delete lingua.localeMetadata;
+
+      const { result } = renderHookWith(linguaPageProps(lingua));
+
+      expect(result.current.localeMetadata).toEqual({});
+    });
+
+    it('exposes locale metadata from the canonical contract fixture', () => {
+      const { result } = renderHookWith({ lingua: linguaContractFixture });
+
+      expect(result.current.localeMetadata.ar).toEqual({
+        displayName: 'Arabic',
+        nativeName: 'العربية',
+        direction: 'rtl',
+      });
+      expect(result.current.localeMetadata.fr.nativeName).toBe('français');
+      expect(result.current.localeMetadata.en.displayName).toBe('English');
     });
 
     it('exposes the raw translations object', () => {

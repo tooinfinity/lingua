@@ -22,5 +22,22 @@
   },
   "direction": "rtl",
   "isRtl": true,
+  "localeMetadata": {
+    "en": {
+      "displayName": "English",
+      "nativeName": "English",
+      "direction": "ltr"
+    },
+    "fr": {
+      "displayName": "French",
+      "nativeName": "français",
+      "direction": "ltr"
+    },
+    "ar": {
+      "displayName": "Arabic",
+      "nativeName": "العربية",
+      "direction": "rtl"
+    }
+  },
   "localeSwitchEndpoint": "/locale"
 }
