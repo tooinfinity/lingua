@@ -212,6 +212,27 @@ describe('php driver', function (): void {
         expect($output)->toContain('not supported');
     });
 
+    it('normalizes a hyphenated locale alias before validating', function (): void {
+        config([
+            'lingua.locales' => ['en', 'fr_FR'],
+            'lingua.default' => 'en',
+        ]);
+
+        writeCheckPhpCatalog([
+            'messages' => ['welcome' => 'Welcome!', 'greeting' => 'Hello!'],
+        ], 'en');
+        writeCheckPhpCatalog([
+            'messages' => ['welcome' => 'Bienvenue!'],
+        ], 'fr_FR');
+
+        [$exitCode, $output] = runCheck(['--locale' => 'fr-FR']);
+
+        expect($exitCode)->toBe(1);
+        expect($output)->toContain('locale: fr_FR')
+            ->and($output)->toContain('[missing]')
+            ->and($output)->toContain('messages.greeting');
+    });
+
     it('rejects an unsupported --format value', function (): void {
         writeCheckPhpCatalog(['messages' => ['welcome' => 'Welcome!']], 'en');
         writeCheckPhpCatalog(['messages' => ['welcome' => 'Bienvenue!']], 'fr');

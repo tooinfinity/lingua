@@ -74,7 +74,7 @@ final class CheckCommand extends Command
                 return self::FAILURE;
             }
 
-            $targetLocale = $locale;
+            $targetLocale = $lingua->normalizeLocale($locale);
         }
 
         $result = $validator->validate($targetLocale);
