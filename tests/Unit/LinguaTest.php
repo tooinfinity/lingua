@@ -1339,6 +1339,30 @@ describe('localeMetadata', function (): void {
             ->and($payload['direction'])->toBe('ltr')
             ->and($payload['isRtl'])->toBeFalse();
     });
+
+    it('normalizes hyphenated metadata keys when resolving direction', function (): void {
+        // A hyphenated metadata key (en-US) must resolve the same as its
+        // canonical form (en_US) across metadata, direction, and isRtl.
+        config([
+            'lingua.locales' => ['en_US'],
+            'lingua.default' => 'en_US',
+            'lingua.locale_metadata' => [
+                'en-US' => ['direction' => 'rtl'],
+            ],
+        ]);
+        $this->lingua->setLocale('en_US');
+
+        $metadata = $this->lingua->localeMetadata();
+
+        expect($metadata['en_US']['direction'])->toBe('rtl')
+            ->and($this->lingua->getDirection('en_US'))->toBe('rtl')
+            ->and($this->lingua->isRtl('en_US'))->toBeTrue();
+
+        $payload = $this->lingua->payload();
+        expect($payload['localeMetadata']['en_US']['direction'])->toBe('rtl')
+            ->and($payload['direction'])->toBe('rtl')
+            ->and($payload['isRtl'])->toBeTrue();
+    });
 });
 
 describe('getDirection', function (): void {

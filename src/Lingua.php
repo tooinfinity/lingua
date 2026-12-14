@@ -414,25 +414,13 @@ final readonly class Lingua
      */
     public function localeMetadata(): array
     {
-        /** @var ConfigRepository $config */
-        $config = $this->app->make(ConfigRepository::class);
-
-        /** @var array<string, mixed> $configured */
-        $configured = $config->get('lingua.locale_metadata', []);
-
-        // Normalize configured keys so hyphenated codes (en-US) match the
-        // canonical underscore representation used by supported locales.
-        $normalizedConfigured = [];
-
-        foreach ($configured as $key => $entry) {
-            $normalizedConfigured[$this->normalizeLocale($key)] = $entry;
-        }
+        $configured = $this->normalizedLocaleMetadataConfig();
 
         $metadata = [];
 
         foreach ($this->supportedLocales() as $locale) {
             /** @var array<string, mixed> $entry */
-            $entry = (array) ($normalizedConfigured[$locale] ?? []);
+            $entry = $configured[$locale] ?? [];
             $metadata[$locale] = $this->normalizeLocaleMetadata($locale, $entry);
         }
 
@@ -508,6 +496,37 @@ final readonly class Lingua
     }
 
     /**
+     * Get normalized locale metadata config keyed by normalized locale code.
+     *
+     * Hyphenated metadata keys (en-US) are normalized like
+     * `lingua.locales` so they match the canonical underscore representation
+     * used by supported locales.
+     *
+     * @return array<string, array<string, mixed>>
+     *
+     * @throws BindingResolutionException
+     */
+    private function normalizedLocaleMetadataConfig(): array
+    {
+        /** @var ConfigRepository $config */
+        $config = $this->app->make(ConfigRepository::class);
+
+        /** @var array<string, mixed> $configured */
+        $configured = $config->get('lingua.locale_metadata', []);
+
+        /** @var array<string, array<string, mixed>> $normalizedConfigured */
+        $normalizedConfigured = [];
+
+        foreach ($configured as $key => $entry) {
+            /** @var array<string, mixed> $entry */
+            $entry = (array) $entry;
+            $normalizedConfigured[$this->normalizeLocale($key)] = $entry;
+        }
+
+        return $normalizedConfigured;
+    }
+
+    /**
      * Resolve the effective text direction for a locale.
      *
      * A valid configured per-locale metadata `direction` is honored and takes
@@ -520,14 +539,12 @@ final readonly class Lingua
      */
     private function resolveDirection(string $locale): string
     {
-        /** @var ConfigRepository $config */
-        $config = $this->app->make(ConfigRepository::class);
-
-        /** @var array<string, array<string, mixed>> $configured */
-        $configured = $config->get('lingua.locale_metadata', []);
+        $configured = $this->normalizedLocaleMetadataConfig();
 
         $normalized = $this->normalizeLocale($locale);
-        $direction = $configured[$normalized]['direction'] ?? null;
+        /** @var array<string, mixed> $entry */
+        $entry = (array) ($configured[$normalized] ?? []);
+        $direction = $entry['direction'] ?? null;
 
         if (is_string($direction) && in_array($direction, ['ltr', 'rtl'], true)) {
             return $direction;
