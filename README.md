@@ -169,7 +169,83 @@ locales, persists it, and redirects back. Its default path is `/locale`; the
 path follows `config('lingua.routes.prefix')` when a prefix is configured. The
 middleware is configurable via `config('lingua.routes.middleware')`.
 
-A React example (adapter-side):
+### React: `useLocaleSwitcher()`
+
+`@tooinfinity/lingua-react` exports a headless `useLocaleSwitcher()` hook that
+wraps the `POST` to `localeSwitchEndpoint` and tracks the pending visit, so you
+don't have to reach for `router.post()` and your own loading state directly.
+It renders no markup, so it works with a plain `<select>`, buttons, or any
+component library (shadcn/ui, DaisyUI, Radix, Headless UI, ...):
+
+```tsx
+import { useLocaleSwitcher } from '@tooinfinity/lingua-react';
+
+function LocaleSwitcher() {
+    const { locale, locales, localeMetadata, setLocale, isSwitching } = useLocaleSwitcher();
+
+    return (
+        <select
+            value={locale}
+            disabled={isSwitching}
+            onChange={(e) => setLocale(e.target.value)}
+        >
+            {locales.map((code) => (
+                <option key={code} value={code}>
+                    {localeMetadata[code]?.displayName ?? code}
+                </option>
+            ))}
+        </select>
+    );
+}
+```
+
+- `setLocale(next)` posts to the shared `localeSwitchEndpoint` and is a no-op
+  when `next` already matches the active locale.
+- `isSwitching` is `true` for the duration of the Inertia visit, so you can
+  disable the control and avoid a double-submit.
+- `localeMetadata[code]` gives you `displayName`/`nativeName`/`direction` for
+  each supported locale, instead of hand-maintaining your own label map.
+- `direction` is the current locale's text direction. The hook does not write
+  it to the document itself — synchronize `document.documentElement.lang` with
+  `locale` and `dir` with `direction` at the application/layout level (for
+  example in your root layout), rather than inside the switcher component.
+
+To build the same control with a styled component instead of a native
+`<select>`, swap the markup but keep the hook:
+
+```tsx
+// shadcn/ui's Select, for example
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { useLocaleSwitcher } from '@tooinfinity/lingua-react';
+
+function LocaleSwitcher() {
+    const { locale, locales, localeMetadata, setLocale, isSwitching } = useLocaleSwitcher();
+
+    return (
+        <Select value={locale} onValueChange={setLocale} disabled={isSwitching}>
+            <SelectTrigger><SelectValue /></SelectTrigger>
+            <SelectContent>
+                {locales.map((code) => (
+                    <SelectItem key={code} value={code}>
+                        {localeMetadata[code]?.displayName ?? code}
+                    </SelectItem>
+                ))}
+            </SelectContent>
+        </Select>
+    );
+}
+```
+
+The shared payload provides `localeSwitchEndpoint` from the registered route,
+so both examples follow a configured route prefix (for example,
+`/admin/locale`). The field is included when the locale-switch route is
+registered; the React adapter falls back to `/locale` when consuming older
+payloads that do not include it.
+
+### React: calling the endpoint directly
+
+You can also skip the hook and call `router.post()` yourself, for example if
+you need to compose the request with other Inertia visit options:
 
 ```tsx
 import { router } from '@inertiajs/react';
@@ -197,12 +273,6 @@ function LocaleSwitcher() {
     );
 }
 ```
-
-The shared payload provides `localeSwitchEndpoint` from the registered route,
-so the example follows a configured route prefix (for example, `/admin/locale`).
-The field is included when the locale-switch route is registered; the React
-adapter falls back to `/locale` when consuming older payloads that do not include
-it.
 
 ## Translation Groups (Optional)
 

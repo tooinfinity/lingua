@@ -17,5 +17,12 @@
     "emitDeclarationOnly": true
   },
   "include": ["src/**/*"],
-  "exclude": ["node_modules", "dist", "src/__tests__", "src/**/*.test.ts", "src/**/*.types.test.ts"]
+  "exclude": [
+    "node_modules",
+    "dist",
+    "src/__tests__",
+    "src/**/*.test.ts",
+    "src/**/*.test.tsx",
+    "src/**/*.types.test.ts"
+  ]
 }

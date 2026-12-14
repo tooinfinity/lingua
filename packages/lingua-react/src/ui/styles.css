@@ -1,0 +1,46 @@
+/*
+ * Compiled into dist/ui.css at build time (see vite.ui.config.ts) and
+ * published as @tooinfinity/lingua-react/ui/styles.css. Consumers import
+ * it once alongside LanguageSwitcher.
+ *
+ * `tailwindcss/theme` + `tailwindcss/utilities` pull in Tailwind's default
+ * scales (spacing, font size, radius, shadow, ...) and utility classes,
+ * but deliberately skip `tailwindcss/preflight` (the reset importing
+ * the full `"tailwindcss"` entry point would include), so this
+ * stylesheet never clobbers the host application's own base styles.
+ * Importing utilities without the theme would silently drop every class
+ * that resolves through a theme-scale variable (h-9, px-3, gap-2, size-4,
+ * text-sm, rounded-md, shadow-sm, ...) while still generating classes
+ * with arbitrary/static values, which is easy to miss without checking
+ * the compiled output class-by-class.
+ *
+ * `source(none)` turns off Tailwind's automatic content scanning, which
+ * (run from this package root inside the lingua monorepo) picks up
+ * unrelated class-like strings from sibling packages/docs and misses
+ * some of this component's own classes. The explicit `@source` below
+ * scopes scanning to exactly this directory's component source.
+ *
+ * The `@theme inline` block maps the handful of shadcn/ui semantic color
+ * tokens this component uses (bg-background, border-input, bg-popover,
+ * text-popover-foreground, bg-accent, text-accent-foreground, ring-ring)
+ * to the CSS custom properties a shadcn-themed app already defines on
+ * :root (--background, --input, --popover, --popover-foreground,
+ * --accent, --accent-foreground, --ring). This file does not define
+ * those custom properties itself — it only reads them, so the component
+ * renders using whichever theme (light/dark, brand colors) the host app
+ * has already set up.
+ */
+@import "tailwindcss/theme" source(none);
+@import "tailwindcss/utilities" source(none);
+
+@source "./LanguageSwitcher.tsx";
+
+@theme inline {
+  --color-background: var(--background);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+}
