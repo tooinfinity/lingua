@@ -3,6 +3,7 @@ import { useCallback, useMemo, useRef } from 'react';
 import type {
   ChoiceFunction,
   LinguaProps,
+  LocaleMetadata,
   TranslateFunction,
   TranslationValue,
   TypedChoiceFunction,
@@ -62,6 +63,8 @@ export interface UseTranslationsReturn<Messages extends object | undefined = und
   isRtl: boolean;
   /** Locale-switch URL from the server, or /locale for older payloads. */
   localeSwitchEndpoint: string;
+  /** Display metadata for every supported locale from the shared payload. */
+  localeMetadata: Record<string, LocaleMetadata>;
   /** Raw translations object */
   translations: Record<string, TranslationValue>;
 }
@@ -226,6 +229,7 @@ export function useTranslations<Messages extends object | undefined = undefined>
     direction: lingua?.direction ?? 'ltr',
     isRtl: lingua?.isRtl ?? false,
     localeSwitchEndpoint: lingua?.localeSwitchEndpoint ?? '/locale',
+    localeMetadata: lingua?.localeMetadata ?? {},
     translations: translator.translations,
   };
 }

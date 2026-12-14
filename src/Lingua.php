@@ -336,7 +336,7 @@ final readonly class Lingua
      * but remain available through the server-side translation APIs.
      *
      * @param  array<string>|null  $groups
-     * @return array{locale: string, locales: array<string>, translations: array<string, mixed>, direction: string, isRtl: bool, localeSwitchEndpoint?: string}
+     * @return array{locale: string, locales: array<string>, translations: array<string, mixed>, direction: string, isRtl: bool, localeSwitchEndpoint?: string, localeMetadata: array<string, array{displayName: string, nativeName: string, direction: string}>}
      *
      * @throws BindingResolutionException
      * @throws FileNotFoundException
@@ -372,12 +372,21 @@ final readonly class Lingua
             $translations = $this->loadGroupsForLocale($groupsToLoad, $locale);
         }
 
+        $localeMetadata = $this->localeMetadata();
+
+        // Resolve the active locale's direction once through the shared
+        // implementation, so metadata.direction, direction, and isRtl stay
+        // consistent regardless of whether a metadata override is configured.
+        $direction = $this->resolveDirection($locale);
+        $isRtl = $direction === 'rtl';
+
         $payload = [
             'locale' => $locale,
             'locales' => $this->supportedLocales(),
             'translations' => $translations,
-            'direction' => $this->getDirection($locale),
-            'isRtl' => $this->isRtl($locale),
+            'direction' => $direction,
+            'isRtl' => $isRtl,
+            'localeMetadata' => $localeMetadata,
         ];
 
         if (Route::has('lingua.locale.update')) {
@@ -388,17 +397,48 @@ final readonly class Lingua
     }
 
     /**
+     * Get normalized display metadata for every supported locale.
+     *
+     * Metadata is limited to supported locales and never implicitly enables a
+     * locale — `lingua.locales` remains the source of truth. Entries for
+     * unsupported locales are ignored. Missing optional fields fall back to
+     * predictable defaults: `display_name` and `native_name` default to the
+     * locale code, and `direction` defaults to the direction derived from
+     * `lingua.rtl_locales`. A valid configured `direction` is honored; in the
+     * payload it is used for `direction`, `isRtl`, and `localeMetadata` alike,
+     * so all three stay consistent.
+     *
+     * @return array<string, array{displayName: string, nativeName: string, direction: string}>
+     *
+     * @throws BindingResolutionException
+     */
+    public function localeMetadata(): array
+    {
+        $configured = $this->normalizedLocaleMetadataConfig();
+
+        $metadata = [];
+
+        foreach ($this->supportedLocales() as $locale) {
+            /** @var array<string, mixed> $entry */
+            $entry = $configured[$locale] ?? [];
+            $metadata[$locale] = $this->normalizeLocaleMetadata($locale, $entry);
+        }
+
+        return $metadata;
+    }
+
+    /**
      * Check if a locale uses right-to-left text direction.
      *
      * When no locale is provided, checks the current locale.
      * Supports both full locale codes (ar_SA) and base language codes (ar).
+     *
+     * A configured per-locale metadata `direction` overrides the
+     * `lingua.rtl_locales` fallback; see {@see resolveDirection()}.
      */
     public function isRtl(?string $locale = null): bool
     {
-        $localeToCheck = $locale ?? $this->getLocale();
-        $baseLanguage = $this->extractBaseLanguage($localeToCheck);
-
-        return in_array($baseLanguage, $this->getRtlLocales(), true);
+        return $this->resolveDirection($locale ?? $this->getLocale()) === 'rtl';
     }
 
     /**
@@ -426,10 +466,13 @@ final readonly class Lingua
      *
      * Returns 'rtl' for right-to-left locales, 'ltr' for left-to-right.
      * When no locale is provided, uses the current locale.
+     *
+     * A configured per-locale metadata `direction` overrides the
+     * `lingua.rtl_locales` fallback; see {@see resolveDirection()}.
      */
     public function getDirection(?string $locale = null): string
     {
-        return $this->isRtl($locale) ? 'rtl' : 'ltr';
+        return $this->resolveDirection($locale ?? $this->getLocale());
     }
 
     /**
@@ -450,6 +493,67 @@ final readonly class Lingua
         $this->validateLocale($normalizedDefault);
 
         return $normalizedDefault;
+    }
+
+    /**
+     * Get normalized locale metadata config keyed by normalized locale code.
+     *
+     * Hyphenated metadata keys (en-US) are normalized like
+     * `lingua.locales` so they match the canonical underscore representation
+     * used by supported locales.
+     *
+     * @return array<string, array<string, mixed>>
+     *
+     * @throws BindingResolutionException
+     */
+    private function normalizedLocaleMetadataConfig(): array
+    {
+        /** @var ConfigRepository $config */
+        $config = $this->app->make(ConfigRepository::class);
+
+        /** @var array<string, mixed> $configured */
+        $configured = $config->get('lingua.locale_metadata', []);
+
+        /** @var array<string, array<string, mixed>> $normalizedConfigured */
+        $normalizedConfigured = [];
+
+        foreach ($configured as $key => $entry) {
+            /** @var array<string, mixed> $entry */
+            $entry = (array) $entry;
+            $normalizedConfigured[$this->normalizeLocale($key)] = $entry;
+        }
+
+        return $normalizedConfigured;
+    }
+
+    /**
+     * Resolve the effective text direction for a locale.
+     *
+     * A valid configured per-locale metadata `direction` is honored and takes
+     * precedence; otherwise the direction is derived from `lingua.rtl_locales`.
+     * This single implementation is used by {@see isRtl()}, {@see getDirection()},
+     * {@see localeMetadata()}, and {@see payload()}, so all direction-sensitive
+     * APIs stay consistent.
+     *
+     * @throws BindingResolutionException
+     */
+    private function resolveDirection(string $locale): string
+    {
+        $configured = $this->normalizedLocaleMetadataConfig();
+
+        $normalized = $this->normalizeLocale($locale);
+        /** @var array<string, mixed> $entry */
+        $entry = (array) ($configured[$normalized] ?? []);
+        $direction = $entry['direction'] ?? null;
+
+        if (is_string($direction) && in_array($direction, ['ltr', 'rtl'], true)) {
+            return $direction;
+        }
+
+        // Fall back to rtl_locales-based direction (existing behavior).
+        $baseLanguage = $this->extractBaseLanguage($locale);
+
+        return in_array($baseLanguage, $this->getRtlLocales(), true) ? 'rtl' : 'ltr';
     }
 
     /**
@@ -683,5 +787,44 @@ final readonly class Lingua
         }
 
         return $normalized;
+    }
+
+    /**
+     * Normalize one locale's metadata entry, applying documented defaults.
+     *
+     * A valid configured `direction` is honored and stays consistent with the
+     * payload's `direction` and `isRtl` fields; when omitted or invalid, the
+     * direction derived from `lingua.rtl_locales` is used instead.
+     *
+     * @param  array<string, mixed>  $entry
+     * @return array{displayName: string, nativeName: string, direction: string}
+     */
+    private function normalizeLocaleMetadata(string $locale, array $entry): array
+    {
+        $displayName = array_key_exists('display_name', $entry)
+            ? $entry['display_name']
+            : $locale;
+        $nativeName = array_key_exists('native_name', $entry)
+            ? $entry['native_name']
+            : $locale;
+
+        if (! is_string($displayName)) {
+            $displayName = $locale;
+        }
+
+        if (! is_string($nativeName)) {
+            $nativeName = $locale;
+        }
+
+        $direction = $entry['direction'] ?? null;
+        if (! is_string($direction) || ! in_array($direction, ['ltr', 'rtl'], true)) {
+            $direction = $this->resolveDirection($locale);
+        }
+
+        return [
+            'displayName' => $displayName,
+            'nativeName' => $nativeName,
+            'direction' => $direction,
+        ];
     }
 }

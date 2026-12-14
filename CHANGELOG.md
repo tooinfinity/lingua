@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 - **Configurable custom locale resolvers** - Register `LocaleResolverInterface` class names in `lingua.resolvers.custom`; Lingua resolves them through Laravel's container after the built-in resolvers, preserving existing precedence (#47).
 - **Default-locale fallback in `availableGroups()`** - `Lingua::availableGroups()` now returns the union of translation groups present in the current locale and the default locale (when they differ), deduplicated and sorted, so the result matches the groups resolvable via `translationGroup()` after default-locale fallback (#40).
 - **Optional Accept-Language header locale resolver** - Added `AcceptLanguageResolver` that negotiates the locale from the HTTP `Accept-Language` request header (language ranges and quality values) against `config('lingua.locales')`. Enabled via `config('lingua.resolvers.accept_language.enabled')` (default `false`), so existing behavior is unchanged (#39).
+- **Configurable locale metadata** - Added optional per-locale display metadata via `lingua.locale_metadata` (`display_name`, `native_name`, `direction`), exposed in the Inertia payload under `localeMetadata` and limited to supported locales (#108). Metadata does not implicitly enable a locale; omitted fields fall back to documented defaults, and `direction` defaults to the value derived from `lingua.rtl_locales` so it stays consistent with the payload's `direction` and `isRtl` fields.
 
 ### Changed
 

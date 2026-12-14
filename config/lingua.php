@@ -203,4 +203,41 @@ return [
     */
     'rtl_locales' => ['ar', 'he', 'fa', 'ur', 'ps', 'sd', 'ku', 'ug', 'yi', 'prs', 'dv'],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Locale Metadata
+    |--------------------------------------------------------------------------
+    |
+    | Optional display metadata for supported locales, exposed through the
+    | Inertia payload under `localeMetadata`. Metadata is limited to supported
+    | locales; entries for other locales are ignored. Metadata does not
+    | implicitly enable a locale — `lingua.locales` remains the source of truth.
+    |
+    | Each entry may define:
+    | - display_name: label shown in locale selectors (defaults to the locale code)
+    | - native_name: name in the locale's own script (defaults to the locale code)
+    | - direction: 'ltr' or 'rtl' (defaults to the direction derived from
+    |   `lingua.rtl_locales`, matching the payload's `direction` and `isRtl`)
+    |
+    | Example:
+    |
+    | 'locale_metadata' => [
+    |     'en' => [
+    |         'display_name' => 'English',
+    |         'native_name' => 'English',
+    |         'direction' => 'ltr',
+    |     ],
+    |     'ar' => [
+    |         'display_name' => 'Arabic',
+    |         'native_name' => 'العربية',
+    |         'direction' => 'rtl',
+    |     ],
+    | ],
+    |
+    | Locale keys may be written with hyphens (en-US); they are normalized like
+    | `lingua.locales`.
+    |
+    */
+    'locale_metadata' => [],
+
 ];

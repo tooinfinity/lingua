@@ -29,6 +29,23 @@ export interface LinguaProps {
   isRtl: boolean;
   /** URL for POSTing a locale change; optional for compatibility with older core payloads. */
   localeSwitchEndpoint?: string;
+  /** Display metadata for every supported locale, keyed by normalized locale code. */
+  localeMetadata?: Record<string, LocaleMetadata>;
+}
+
+/**
+ * Display metadata for a single supported locale. `displayName` and
+ * `nativeName` default to the locale code when omitted from the backend
+ * payload, and `direction` defaults to the direction derived from the
+ * configured RTL locales, matching the payload's `direction` and `isRtl`.
+ */
+export interface LocaleMetadata {
+  /** Label shown in locale selectors (defaults to the locale code). */
+  displayName: string;
+  /** Name in the locale's own script (defaults to the locale code). */
+  nativeName: string;
+  /** Text direction for the locale (`'ltr'` or `'rtl'`). */
+  direction: 'ltr' | 'rtl';
 }
 
 /**

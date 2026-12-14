@@ -83,7 +83,8 @@ it('shares translations via inertia', function (): void {
         ->toHaveKey('translations')
         ->toHaveKey('direction')
         ->toHaveKey('isRtl')
-        ->toHaveKey('localeSwitchEndpoint');
+        ->toHaveKey('localeSwitchEndpoint')
+        ->toHaveKey('localeMetadata');
 
     expect($linguaData['locale'])->toBe('en');
     expect($linguaData['locales'])->toBe(['en', 'fr', 'es']);
@@ -114,6 +115,23 @@ it('matches the canonical Inertia payload contract fixture', function (): void {
     config()->set('lingua.locales', $fixture['locales']);
     config()->set('lingua.translation_driver', 'json');
     config()->set('lingua.rtl_locales', ['ar']);
+    config()->set('lingua.locale_metadata', [
+        'en' => [
+            'display_name' => 'English',
+            'native_name' => 'English',
+            'direction' => 'ltr',
+        ],
+        'fr' => [
+            'display_name' => 'French',
+            'native_name' => 'français',
+            'direction' => 'ltr',
+        ],
+        'ar' => [
+            'display_name' => 'Arabic',
+            'native_name' => 'العربية',
+            'direction' => 'rtl',
+        ],
+    ]);
 
     File::ensureDirectoryExists(lang_path());
     File::put(

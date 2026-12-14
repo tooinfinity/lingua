@@ -13,6 +13,7 @@ export type {
   ChoiceReplacements,
   LinguaProps,
   LinguaPageProps,
+  LocaleMetadata,
   MissingTranslationInfo,
   MessageKeys,
   PluralCategory,

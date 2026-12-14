@@ -70,6 +70,17 @@ interface LinguaProps {
   isRtl: boolean;
   /** Optional for compatibility with older Laravel Lingua payloads. */
   localeSwitchEndpoint?: string;
+  /** Display metadata for every supported locale, keyed by normalized locale code. */
+  localeMetadata?: Record<string, LocaleMetadata>;
+}
+
+interface LocaleMetadata {
+  /** Label shown in locale selectors (defaults to the locale code). */
+  displayName: string;
+  /** Name in the locale's own script (defaults to the locale code). */
+  nativeName: string;
+  /** Text direction for the locale (`'ltr'` or `'rtl'`). */
+  direction: 'ltr' | 'rtl';
 }
 ```
 
@@ -77,7 +88,7 @@ Consumers do not need to construct this object; the Laravel core package populat
 
 ### Laravel Lingua payload compatibility
 
-The supported integration contract is the `lingua` Inertia payload documented above. This adapter supports Laravel Lingua releases whose payload contains `locale`, `locales`, `translations`, `direction`, and `isRtl` with the documented value shapes. Newer Laravel Lingua releases also provide `localeSwitchEndpoint`; older payloads remain supported and the hook falls back to `/locale`. The packages are versioned independently; there is no one-to-one PHP and npm version pairing, so check the payload contract rather than comparing version numbers.
+The supported integration contract is the `lingua` Inertia payload documented above. This adapter supports Laravel Lingua releases whose payload contains `locale`, `locales`, `translations`, `direction`, and `isRtl` with the documented value shapes. Newer Laravel Lingua releases also provide `localeSwitchEndpoint` and `localeMetadata`; older payloads remain supported and the hook falls back to `/locale` and `{}` respectively. The packages are versioned independently; there is no one-to-one PHP and npm version pairing, so check the payload contract rather than comparing version numbers.
 
 The canonical payload fixture is maintained by the [Laravel Lingua package](https://github.com/tooinfinity/lingua/blob/main/tests/Fixtures/lingua-contract.json). Both packages live in one repository and both test against it, and the adapter CI verifies its local test fixture matches the PHP-owned source. A backward-compatible payload extension requires an intentional adapter/type update and fixture review; renaming or removing fields or changing their value types is a breaking integration change and must be coordinated across repositories with migration guidance. If a future contract needs runtime version negotiation, add an explicit payload version through a coordinated change rather than inferring it from package versions.
 
@@ -217,6 +228,7 @@ If the Laravel payload is absent entirely, `useTranslations()` returns safe defa
 | `locales` | `['en']` |
 | `direction` | `'ltr'` |
 | `isRtl` | `false` |
+| `localeMetadata` | `{}` |
 | `translations` | `{}` |
 
 ### Missing translation diagnostics
@@ -400,6 +412,17 @@ interface LinguaProps {
   isRtl: boolean;
   /** Optional for compatibility with older Laravel Lingua payloads. */
   localeSwitchEndpoint?: string;
+  /** Display metadata for every supported locale, keyed by normalized locale code. */
+  localeMetadata?: Record<string, LocaleMetadata>;
+}
+
+interface LocaleMetadata {
+  /** Label shown in locale selectors (defaults to the locale code). */
+  displayName: string;
+  /** Name in the locale's own script (defaults to the locale code). */
+  nativeName: string;
+  /** Text direction for the locale (`'ltr'` or `'rtl'`). */
+  direction: 'ltr' | 'rtl';
 }
 ```
 
@@ -443,6 +466,10 @@ const lingua: LinguaProps = {
   },
   direction: 'ltr',
   isRtl: false,
+  localeMetadata: {
+    en: { displayName: 'English', nativeName: 'English', direction: 'ltr' },
+    ar: { displayName: 'Arabic', nativeName: 'العربية', direction: 'rtl' },
+  },
 };
 ```
 
@@ -576,6 +603,48 @@ const { locale, locales, direction, isRtl } = useTranslations();
 </div>
 ```
 
+### Locale metadata for locale switchers
+
+`useTranslations()` exposes `localeMetadata` — display metadata for every supported locale, keyed by normalized locale code. Use it to render a locale switcher with native labels without maintaining a separate locale configuration:
+
+```tsx
+import { router } from '@inertiajs/react';
+import { useTranslations } from '@tooinfinity/lingua-react';
+
+function LocaleSwitcher() {
+  const { locale, locales, localeMetadata, localeSwitchEndpoint } = useTranslations();
+
+  const switchLocale = (newLocale: string) => {
+    router.post(localeSwitchEndpoint, { locale: newLocale });
+  };
+
+  return (
+    <div>
+      {locales.map((code) => {
+        const meta = localeMetadata[code] ?? {
+          displayName: code,
+          nativeName: code,
+          direction: 'ltr',
+        };
+
+        return (
+          <button
+            key={code}
+            onClick={() => switchLocale(code)}
+            disabled={code === locale}
+            dir={meta.direction}
+          >
+            {meta.nativeName ?? meta.displayName}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+```
+
+`localeMetadata` defaults to `{}` when the backend payload omits it (older Laravel Lingua releases). Metadata is scoped to supported locales, so entries for unsupported locales are never exposed.
+
 ### Inertia navigation and form submission
 
 Because the locale switch is an Inertia `POST`, the switch works with standard Inertia navigation and form submission. After the backend responds, Inertia re-renders the page with the new `lingua` payload, and `useTranslations()` reflects the updated `locale`, `locales`, `direction`, and `isRtl` on re-render.
@@ -659,6 +728,7 @@ Reads the `lingua` payload from Inertia page props and returns:
 | `direction` | `'ltr' \| 'rtl'` | Text direction | `'ltr'` |
 | `isRtl` | `boolean` | Whether current locale is RTL | `false` |
 | `localeSwitchEndpoint` | `string` | Locale-switch POST URL; falls back for older payloads | `'/locale'` |
+| `localeMetadata` | `Record<string, LocaleMetadata>` | Display metadata per supported locale; defaults to `{}` | `{}` |
 | `translations` | `Record<string, TranslationValue>` | Raw translations object | `{}` |
 
 ### Standalone translator
@@ -691,6 +761,7 @@ Unlike `useTranslations()`, it has no React dependency, no component lifecycle, 
 | Export | Kind | Description |
 |--------|------|-------------|
 | `LinguaProps` | interface | Shared Inertia payload shape |
+| `LocaleMetadata` | interface | Display metadata for a single supported locale |
 | `LinguaPageProps` | interface | Inertia page-props wrapper (`{ lingua, ... }`) |
 | `TranslationValue` | type | Recursive JSON-compatible value: string, number, boolean, `null`, list, or map |
 | `TranslateFunction` | type | `(key, replacements?) => string` |
