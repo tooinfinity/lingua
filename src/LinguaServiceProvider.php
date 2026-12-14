@@ -14,7 +14,9 @@ use Illuminate\Support\ServiceProvider;
 use Illuminate\Translation\Translator;
 use ReflectionProperty;
 use TooInfinity\Lingua\Console\CheckCommand;
+use TooInfinity\Lingua\Console\ExportCommand;
 use TooInfinity\Lingua\Console\GenerateTypesCommand;
+use TooInfinity\Lingua\Console\ImportCommand;
 use TooInfinity\Lingua\Console\InstallCommand;
 use TooInfinity\Lingua\Facades\Lingua as LinguaFacade;
 use TooInfinity\Lingua\Http\Middleware\LinguaMiddleware;
@@ -68,7 +70,9 @@ final class LinguaServiceProvider extends ServiceProvider
         if ($this->app->runningInConsole()) {
             $this->commands([
                 CheckCommand::class,
+                ExportCommand::class,
                 GenerateTypesCommand::class,
+                ImportCommand::class,
                 InstallCommand::class,
             ]);
         }
