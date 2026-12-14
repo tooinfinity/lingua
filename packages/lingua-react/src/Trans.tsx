@@ -41,25 +41,33 @@ function parseSegments(message: string): Segment[] {
 }
 
 /**
- * Walk a placeholder element to the element that should receive translated
- * children. Radix `Slot`/`asChild` components forward props to their single
- * element child, so cloning the outer wrapper would silently drop the text.
- * Drilling into single-element children places the text on the innermost
- * element instead.
+ * Inject translated children into a placeholder element while preserving its
+ * entire component tree. Radix `Slot`/shadcn/ui `asChild` wrappers forward
+ * props to their single element child, so the translated text must reach the
+ * innermost element — but every wrapper above it must stay in the tree so its
+ * styling, props, and event handlers still apply.
+ *
+ * Walks single-element children recursively, replacing each level's children
+ * with the injected result. When an element has zero or multiple element
+ * children, the translated children are injected directly at that level.
  */
-function innermostElement(element: ReactElement): ReactElement {
+function injectChildren(element: ReactElement, children: ReactNode): ReactElement {
   const childElements = Children.toArray(element.props.children).filter(isValidElement);
+
   if (childElements.length === 1) {
-    return innermostElement(childElements[0]);
+    const child = childElements[0];
+    return cloneElement(element, undefined, injectChildren(child, children));
   }
-  return element;
+
+  return cloneElement(element, undefined, children);
 }
 
 /**
  * Render segments into React nodes. Component segments clone their registered
- * element and set its children to the recursively rendered inner text, so
- * nested `<tag>` spans nest components. Missing components render their inner
- * text without a wrapper.
+ * element and inject the recursively rendered inner text into the element
+ * tree, so nested `<tag>` spans nest components and wrapper components (such
+ * as `asChild` buttons) are preserved. Missing components render their inner
+ * content without a wrapper, still processing any nested placeholders.
  */
 function renderSegments(
   segments: Segment[],
@@ -69,11 +77,13 @@ function renderSegments(
     if (segment.type === 'text') return segment.content;
 
     const element = components[segment.tag];
-    if (!element) return segment.content;
-
-    const target = innermostElement(element);
     const children = renderSegments(parseSegments(segment.content), components);
-    return cloneElement(target, { key: `trans-${index}` }, children);
+
+    if (!element) return children;
+
+    return cloneElement(injectChildren(element, children), {
+      key: `trans-${index}`,
+    });
   });
 }
 

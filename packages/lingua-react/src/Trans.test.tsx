@@ -32,6 +32,7 @@ const makeLingua = (overrides: Partial<LinguaProps> = {}): LinguaProps => ({
     'terms.nested': 'Visit <a><strong>the site</strong></a> now.',
     'terms.fr': "J'accepte les <terms>conditions</terms>.",
     'terms.cta': 'Click <cta>here</cta>.',
+    'terms.partial': 'Visit <unknown><strong>our website</strong></unknown>.',
   },
   direction: 'ltr',
   isRtl: false,
@@ -174,7 +175,8 @@ describe('Trans', () => {
 
   it('injects translated text onto the innermost element for asChild-style wrappers', () => {
     // A minimal stand-in for Radix Slot / shadcn/ui asChild: renders its single
-    // element child, merging its own props onto it. No @radix-ui/react-slot
+    // element child wrapped in a visible element (like a Button renders its
+    // Slot child), merging props onto the child. No @radix-ui/react-slot
     // dependency is added just to exercise this.
     function AsChildWrapper({
       children,
@@ -184,7 +186,11 @@ describe('Trans', () => {
       const child = Children.toArray(children).filter(isValidElement)[0];
       if (!child) return null;
       if (asChild) {
-        return cloneElement(child as ReactElement, props);
+        return (
+          <span data-testid="button-wrapper" {...props}>
+            {cloneElement(child as ReactElement, {})}
+          </span>
+        );
       }
       return <>{child}</>;
     }
@@ -196,10 +202,36 @@ describe('Trans', () => {
       },
     });
 
-    // Drilling to the innermost element places the text on the inner <a>
-    // instead of dropping it on the wrapper.
+    // The outer wrapper still renders (its styling/props survive) ...
+    expect(screen.getByTestId('button-wrapper')).toBeDefined();
+
+    // ... and the translated text lands on the innermost element, not the
+    // wrapper, so asChild forwarding works.
     const link = screen.getByRole('link', { name: 'here' });
     expect(link.getAttribute('href')).toBe('/pricing');
     expect(link.innerHTML).toBe('here');
+    expect(screen.getByTestId('button-wrapper').contains(link)).toBe(true);
+  });
+
+  it('still processes nested placeholders when an outer component is missing', () => {
+    const lingua = makeLingua({
+      translations: {
+        ...makeLingua().translations,
+        'terms.partial': 'Visit <unknown><strong>our website</strong></unknown>.',
+      },
+    });
+    renderTrans(
+      {
+        i18nKey: 'terms.partial',
+        components: { strong: <strong /> },
+      },
+      lingua,
+    );
+
+    // The unknown outer component renders no wrapper, but the registered
+    // <strong> inside is still rendered as a React element.
+    const strongText = screen.getByText('our website');
+    expect(strongText.closest('strong')).toBeDefined();
+    expect(screen.queryByTestId('unknown-wrapper')).toBeNull();
   });
 });
