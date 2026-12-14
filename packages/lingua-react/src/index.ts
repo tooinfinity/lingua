@@ -1,6 +1,8 @@
 // Hooks
 export { useTranslations } from './useTranslations';
 export type { UseTranslationsReturn } from './useTranslations';
+export { useLocaleSwitcher } from './useLocaleSwitcher';
+export type { UseLocaleSwitcherReturn } from './useLocaleSwitcher';
 
 // Standalone translator (framework-independent)
 export { applyReplacements, createTranslator } from './createTranslator';
