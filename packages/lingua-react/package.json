@@ -26,7 +26,7 @@
     },
     "./ui/styles.css": "./dist/ui.css"
   },
-  "sideEffects": false,
+  "sideEffects": ["**/*.css"],
   "files": [
     "dist",
     "CHANGELOG.md"

@@ -22,6 +22,7 @@ React bindings for [Laravel Lingua](https://github.com/tooinfinity/lingua) - sea
 - [Pluralization](#pluralization)
 - [TypeScript](#typescript)
 - [Locale switching and RTL](#locale-switching-and-rtl)
+- [LanguageSwitcher (UI component)](#languageswitcher-ui-component)
 - [Troubleshooting and integration](#troubleshooting-and-integration)
 - [API reference](#api-reference)
 - [License](#license)
@@ -650,6 +651,65 @@ function LocaleSwitcher() {
 Because the locale switch is an Inertia `POST`, the switch works with standard Inertia navigation and form submission. After the backend responds, Inertia re-renders the page with the new `lingua` payload, and `useTranslations()` reflects the updated `locale`, `locales`, `direction`, and `isRtl` on re-render.
 
 Do not call the locale-switch endpoint from within `useTranslations()` or during render — trigger it from an event handler (click, form submit) to avoid loops.
+
+## LanguageSwitcher (UI component)
+
+`@tooinfinity/lingua-react` also exports a ready-made, styled `LanguageSwitcher`
+component behind the `/ui` subpath. It is built on `useLocaleSwitcher()` and
+Radix's Select primitive, so it only needs to be imported by consumers who want
+a drop-in switcher — consumers who only use `useTranslations()` or
+`useLocaleSwitcher()` never bundle its UI dependencies.
+
+```tsx
+import { LanguageSwitcher } from '@tooinfinity/lingua-react/ui';
+import '@tooinfinity/lingua-react/ui/styles.css';
+
+function LocaleSwitcher() {
+  return <LanguageSwitcher />;
+}
+```
+
+### Stylesheet
+
+The component's styles are published separately and must be imported alongside
+the component:
+
+```tsx
+import '@tooinfinity/lingua-react/ui/styles.css';
+```
+
+The package declares `"sideEffects": ["**/*.css"]`, so bundlers that honor that
+field preserve the stylesheet while still tree-shaking the JavaScript modules.
+
+### Theme variables
+
+`LanguageSwitcher` is styled to match shadcn/ui's default Select and reads the
+following shadcn semantic CSS custom properties from `:root`. It does not define
+them itself, so your application must already set them up (for example via a
+shadcn/ui theme, light or dark):
+
+- `--background` → `bg-background`
+- `--input` → `border-input`
+- `--popover` / `--popover-foreground` → `bg-popover` / `text-popover-foreground`
+- `--accent` / `--accent-foreground` → `bg-accent` / `text-accent-foreground`
+- `--ring` → `focus-visible:ring-ring`
+
+If you are not using shadcn/ui, define these custom properties on `:root` (or
+scope them to the switcher) so the component renders with your theme.
+
+### Props
+
+| Prop | Type | Default | Description |
+|------|------|---------|-------------|
+| `className` | `string` | — | Extra classes merged onto the trigger button. |
+| `align` | `'start' \| 'center' \| 'end'` | `'end'` | Dropdown alignment relative to the trigger. |
+| `labelBy` | `'displayName' \| 'nativeName'` | `'displayName'` | Which `localeMetadata` field to render for each option (`'displayName'` e.g. "French", `'nativeName'` e.g. "Français"). |
+| `aria-label` | `string` | `'Language'` | Accessible label for the trigger. |
+
+The component reads `locale`, `locales`, `localeMetadata`, and `setLocale` from
+`useLocaleSwitcher()` internally, so it follows the shared
+`localeSwitchEndpoint` and skips the switch when the selected locale is already
+active.
 
 ---
 
