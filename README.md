@@ -205,6 +205,10 @@ function LocaleSwitcher() {
   disable the control and avoid a double-submit.
 - `localeMetadata[code]` gives you `displayName`/`nativeName`/`direction` for
   each supported locale, instead of hand-maintaining your own label map.
+- `direction` is the current locale's text direction. The hook does not write
+  it to the document itself — synchronize `document.documentElement.lang` with
+  `locale` and `dir` with `direction` at the application/layout level (for
+  example in your root layout), rather than inside the switcher component.
 
 To build the same control with a styled component instead of a native
 `<select>`, swap the markup but keep the hook:
