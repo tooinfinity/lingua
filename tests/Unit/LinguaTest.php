@@ -1192,6 +1192,48 @@ describe('localeMetadata', function (): void {
             ->and($payload['isRtl'])->toBeTrue();
     });
 
+    it('honors an explicit direction override in getDirection and isRtl', function (): void {
+        // English is not configured as RTL; an explicit rtl metadata direction
+        // flips the public direction methods too.
+        config([
+            'lingua.locales' => ['en'],
+            'lingua.locale_metadata' => [
+                'en' => ['direction' => 'rtl'],
+            ],
+        ]);
+
+        expect($this->lingua->getDirection('en'))->toBe('rtl')
+            ->and($this->lingua->isRtl('en'))->toBeTrue();
+    });
+
+    it('honors an explicit RTL-to-LTR override in getDirection and isRtl', function (): void {
+        config([
+            'lingua.locales' => ['ar'],
+            'lingua.default' => 'ar',
+            'lingua.rtl_locales' => ['ar'],
+            'lingua.locale_metadata' => [
+                'ar' => ['direction' => 'ltr'],
+            ],
+        ]);
+
+        expect($this->lingua->getDirection('ar'))->toBe('ltr')
+            ->and($this->lingua->isRtl('ar'))->toBeFalse();
+    });
+
+    it('honors an explicit direction override using the current locale', function (): void {
+        config([
+            'lingua.locales' => ['en', 'ar'],
+            'lingua.locale_metadata' => [
+                'ar' => ['direction' => 'ltr'],
+            ],
+        ]);
+        $this->lingua->setLocale('ar');
+
+        // No argument resolves against the current locale.
+        expect($this->lingua->getDirection())->toBe('ltr')
+            ->and($this->lingua->isRtl())->toBeFalse();
+    });
+
     it('honors an explicit RTL-to-LTR direction override and stays consistent', function (): void {
         // Arabic is configured as RTL; an explicit ltr metadata direction is
         // honored for metadata, direction, and isRtl alike.

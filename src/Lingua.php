@@ -374,11 +374,10 @@ final readonly class Lingua
 
         $localeMetadata = $this->localeMetadata();
 
-        // The active locale's metadata direction is authoritative for the
-        // payload's direction and isRtl fields, so all three stay consistent.
-        // When no direction override is configured, this falls back to
-        // getDirection() / isRtl(), preserving existing RTL behavior.
-        $direction = $localeMetadata[$locale]['direction'] ?? $this->getDirection($locale);
+        // Resolve the active locale's direction once through the shared
+        // implementation, so metadata.direction, direction, and isRtl stay
+        // consistent regardless of whether a metadata override is configured.
+        $direction = $this->resolveDirection($locale);
         $isRtl = $direction === 'rtl';
 
         $payload = [
@@ -445,13 +444,13 @@ final readonly class Lingua
      *
      * When no locale is provided, checks the current locale.
      * Supports both full locale codes (ar_SA) and base language codes (ar).
+     *
+     * A configured per-locale metadata `direction` overrides the
+     * `lingua.rtl_locales` fallback; see {@see resolveDirection()}.
      */
     public function isRtl(?string $locale = null): bool
     {
-        $localeToCheck = $locale ?? $this->getLocale();
-        $baseLanguage = $this->extractBaseLanguage($localeToCheck);
-
-        return in_array($baseLanguage, $this->getRtlLocales(), true);
+        return $this->resolveDirection($locale ?? $this->getLocale()) === 'rtl';
     }
 
     /**
@@ -479,10 +478,13 @@ final readonly class Lingua
      *
      * Returns 'rtl' for right-to-left locales, 'ltr' for left-to-right.
      * When no locale is provided, uses the current locale.
+     *
+     * A configured per-locale metadata `direction` overrides the
+     * `lingua.rtl_locales` fallback; see {@see resolveDirection()}.
      */
     public function getDirection(?string $locale = null): string
     {
-        return $this->isRtl($locale) ? 'rtl' : 'ltr';
+        return $this->resolveDirection($locale ?? $this->getLocale());
     }
 
     /**
@@ -503,6 +505,38 @@ final readonly class Lingua
         $this->validateLocale($normalizedDefault);
 
         return $normalizedDefault;
+    }
+
+    /**
+     * Resolve the effective text direction for a locale.
+     *
+     * A valid configured per-locale metadata `direction` is honored and takes
+     * precedence; otherwise the direction is derived from `lingua.rtl_locales`.
+     * This single implementation is used by {@see isRtl()}, {@see getDirection()},
+     * {@see localeMetadata()}, and {@see payload()}, so all direction-sensitive
+     * APIs stay consistent.
+     *
+     * @throws BindingResolutionException
+     */
+    private function resolveDirection(string $locale): string
+    {
+        /** @var ConfigRepository $config */
+        $config = $this->app->make(ConfigRepository::class);
+
+        /** @var array<string, array<string, mixed>> $configured */
+        $configured = $config->get('lingua.locale_metadata', []);
+
+        $normalized = $this->normalizeLocale($locale);
+        $direction = $configured[$normalized]['direction'] ?? null;
+
+        if (is_string($direction) && in_array($direction, ['ltr', 'rtl'], true)) {
+            return $direction;
+        }
+
+        // Fall back to rtl_locales-based direction (existing behavior).
+        $baseLanguage = $this->extractBaseLanguage($locale);
+
+        return in_array($baseLanguage, $this->getRtlLocales(), true) ? 'rtl' : 'ltr';
     }
 
     /**
@@ -767,7 +801,7 @@ final readonly class Lingua
 
         $direction = $entry['direction'] ?? null;
         if (! is_string($direction) || ! in_array($direction, ['ltr', 'rtl'], true)) {
-            $direction = $this->getDirection($locale);
+            $direction = $this->resolveDirection($locale);
         }
 
         return [
