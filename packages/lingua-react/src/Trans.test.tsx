@@ -33,6 +33,7 @@ const makeLingua = (overrides: Partial<LinguaProps> = {}): LinguaProps => ({
     'terms.fr': "J'accepte les <terms>conditions</terms>.",
     'terms.cta': 'Click <cta>here</cta>.',
     'terms.partial': 'Visit <unknown><strong>our website</strong></unknown>.',
+    'terms.deep': '<strong>Outer <strong>inner</strong> text</strong>.',
   },
   direction: 'ltr',
   isRtl: false,
@@ -114,6 +115,24 @@ describe('Trans', () => {
     expect(link.querySelector('strong')).toBeDefined();
   });
 
+  it('renders nested placeholders of the same tag name', () => {
+    renderTrans({
+      i18nKey: 'terms.deep',
+      components: { strong: <strong /> },
+    });
+
+    // Both nested spans render as <strong> elements.
+    const outer = screen.getByText(/Outer/);
+    expect(outer.tagName).toBe('STRONG');
+
+    // The innermost <strong> contains exactly "inner".
+    const inner = screen.getByText('inner');
+    expect(inner.tagName).toBe('STRONG');
+
+    // The outer <strong> wraps the inner one plus surrounding text.
+    expect(outer.contains(inner)).toBe(true);
+  });
+
   it('renders inner text as plain text when a component is missing', () => {
     renderTrans({
       i18nKey: 'terms.accept',
@@ -174,10 +193,10 @@ describe('Trans', () => {
   });
 
   it('injects translated text onto the innermost element for asChild-style wrappers', () => {
-    // A minimal stand-in for Radix Slot / shadcn/ui asChild: renders its single
-    // element child wrapped in a visible element (like a Button renders its
-    // Slot child), merging props onto the child. No @radix-ui/react-slot
-    // dependency is added just to exercise this.
+    // A minimal stand-in for Radix Slot / shadcn/ui asChild: it clones its
+    // single element child and merges its own props onto that child, rendering
+    // no wrapper element of its own. No @radix-ui/react-slot dependency is
+    // added just to exercise this.
     function AsChildWrapper({
       children,
       asChild,
@@ -186,31 +205,34 @@ describe('Trans', () => {
       const child = Children.toArray(children).filter(isValidElement)[0];
       if (!child) return null;
       if (asChild) {
-        return (
-          <span data-testid="button-wrapper" {...props}>
-            {cloneElement(child as ReactElement, {})}
-          </span>
-        );
+        return cloneElement(child as ReactElement, props);
       }
       return <>{child}</>;
     }
 
+    const handleClick = vi.fn();
+
     renderTrans({
       i18nKey: 'terms.cta',
       components: {
-        cta: <AsChildWrapper asChild><a href="/pricing" /></AsChildWrapper>,
+        cta: (
+          <AsChildWrapper asChild className="btn" onClick={handleClick}>
+            <a href="/pricing" />
+          </AsChildWrapper>
+        ),
       },
     });
 
-    // The outer wrapper still renders (its styling/props survive) ...
-    expect(screen.getByTestId('button-wrapper')).toBeDefined();
-
-    // ... and the translated text lands on the innermost element, not the
-    // wrapper, so asChild forwarding works.
+    // No wrapper element is rendered; the inner <a> receives the wrapper's
+    // props (Slot/asChild prop forwarding) plus the translated text.
     const link = screen.getByRole('link', { name: 'here' });
     expect(link.getAttribute('href')).toBe('/pricing');
     expect(link.innerHTML).toBe('here');
-    expect(screen.getByTestId('button-wrapper').contains(link)).toBe(true);
+    expect(link.getAttribute('class')).toBe('btn');
+
+    // Event handlers attached by the wrapper are forwarded to the inner element.
+    link.click();
+    expect(handleClick).toHaveBeenCalledTimes(1);
   });
 
   it('still processes nested placeholders when an outer component is missing', () => {

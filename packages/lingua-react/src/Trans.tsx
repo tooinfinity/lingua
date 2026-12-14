@@ -14,27 +14,74 @@ type Segment =
   | { type: 'text'; content: string }
   | { type: 'component'; tag: string; content: string };
 
-const COMPONENT_TAG = /<([a-zA-Z][a-zA-Z0-9_-]*)>([\s\S]*?)<\/\1>/g;
+const TAG_TOKEN =
+  /<(\/?)([a-zA-Z][a-zA-Z0-9_-]*)\s*>|<(\/?)([a-zA-Z][a-zA-Z0-9_-]*)\s+[^>]*>/g;
 
 /**
  * Split a translated string into text and named-component segments, recognising
  * i18next-style `<tag>...</tag>` spans. Markup without a matching closing tag is
  * left as literal text.
+ *
+ * Uses a stack instead of a single regular expression so that nested spans of
+ * the same tag name (e.g. `<strong>Outer <strong>inner</strong> text</strong>`)
+ * are matched correctly — the inner tag closes before the outer one because it
+ * sits on top of the stack.
  */
 function parseSegments(message: string): Segment[] {
-  const parts = message.split(COMPONENT_TAG);
   const segments: Segment[] = [];
+  // Stack of open tags awaiting their close. `openStart` is the index of `<`,
+  // `openEnd` is the index right after the opening `>`.
+  const stack: Array<{ tag: string; openStart: number; openEnd: number }> = [];
 
-  for (let i = 0; i < parts.length; i++) {
-    if (i % 3 === 0) {
-      if (parts[i] !== '') segments.push({ type: 'text', content: parts[i] });
-    } else if (i % 3 === 1) {
-      segments.push({
-        type: 'component',
-        tag: parts[i],
-        content: parts[i + 1] ?? '',
-      });
+  let lastIndex = 0;
+
+  for (const match of message.matchAll(TAG_TOKEN)) {
+    const full = match[0];
+    const start = match.index;
+    const isClose = match[1] === '/' || match[3] === '/';
+    const tag = match[2] || match[4];
+
+    if (!isClose) {
+      // Opening tag: any text before it at depth 0 is literal text.
+      if (stack.length === 0 && lastIndex < start) {
+        segments.push({ type: 'text', content: message.slice(lastIndex, start) });
+      }
+      stack.push({ tag, openStart: start, openEnd: start + full.length });
+    } else {
+      // Closing tag: only matches if it closes the most recent open tag of the
+      // same name (proper LIFO nesting). Same-name nesting works because the
+      // inner tag is on top of the stack. Mismatched close tags are ignored and
+      // become part of the enclosing component's raw text content.
+      let openIdx = -1;
+      for (let i = stack.length - 1; i >= 0; i--) {
+        if (stack[i].tag === tag) {
+          openIdx = i;
+          break;
+        }
+      }
+      if (openIdx !== -1 && openIdx === stack.length - 1) {
+        const completed = stack.pop()!;
+        const content = message.slice(completed.openEnd, start);
+        const component: Segment = { type: 'component', tag, content };
+
+        if (stack.length === 0) {
+          segments.push(component);
+        }
+        // When inside another component, the parent's content is captured as
+        // raw text between its open and close, so this component's markup is
+        // already included and will be re-parsed recursively.
+      }
     }
+
+    lastIndex = start + full.length;
+  }
+
+  // Remaining text at depth 0 is literal. Unclosed tags and everything from the
+  // first unclosed tag onward are emitted as literal text.
+  if (stack.length > 0) {
+    segments.push({ type: 'text', content: message.slice(stack[0].openStart) });
+  } else if (lastIndex < message.length) {
+    segments.push({ type: 'text', content: message.slice(lastIndex) });
   }
 
   return segments;
