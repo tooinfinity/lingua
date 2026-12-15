@@ -4,6 +4,10 @@ export type { UseTranslationsReturn } from './useTranslations';
 export { useLocaleSwitcher } from './useLocaleSwitcher';
 export type { UseLocaleSwitcherReturn } from './useLocaleSwitcher';
 
+// Rich translation component
+export { Trans } from './Trans';
+export type { TransProps } from './Trans';
+
 // Standalone translator (framework-independent)
 export { applyReplacements, createTranslator } from './createTranslator';
 export type { CreateTranslatorOptions, Translator } from './createTranslator';

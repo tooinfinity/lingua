@@ -18,6 +18,7 @@ React bindings for [Laravel Lingua](https://github.com/tooinfinity/lingua) - sea
   - [Flat JSON keys containing dots](#flat-json-keys-containing-dots)
   - [Missing keys and fallback behavior](#missing-keys-and-fallback-behavior)
   - [Missing translation diagnostics](#missing-translation-diagnostics)
+- [Rich translations with `<Trans>`](#rich-translations-with-trans)
 - [Interpolation](#interpolation)
 - [Pluralization](#pluralization)
 - [TypeScript](#typescript)
@@ -306,6 +307,146 @@ __('count: :n', { n: 5 });   // "count: 5"
 __('count: :n', { n: 0 });   // "count: 0"
 __('price: :p', { p: 9.99 }); // "price: 9.99"
 ```
+
+---
+
+## Rich translations with `<Trans>`
+
+Sometimes a translation needs to include React elements — links, emphasis, or other inline components — rather than plain text. The `<Trans>` component renders a Laravel translation string as React nodes, replacing `<tag>...</tag>` spans with registered React elements and injecting the translated inner text as their children. No `dangerouslySetInnerHTML` is used.
+
+### Placeholder syntax
+
+Write component placeholders in the translation string as i18next-style wrapping tags:
+
+```php
+// lang/en/messages.php (Laravel Lingua side)
+return [
+    'terms.accept' => 'I accept the <terms>terms and conditions</terms> and <strong>will comply</strong>.',
+];
+```
+
+Then register the elements keyed by tag name:
+
+```tsx
+import { Trans } from '@tooinfinity/lingua-react';
+
+<Trans
+  i18nKey="terms.accept"
+  components={{
+    terms: <a href="/terms" />,
+    strong: <strong />,
+  }}
+/>
+```
+
+This renders:
+
+```html
+I accept the <a href="/terms">terms and conditions</a> and <strong>will comply</strong>.
+```
+
+### Props
+
+| Prop | Type | Description |
+|------|------|-------------|
+| `i18nKey` | `string` | Translation key resolved through `__()`. |
+| `components` | `Record<string, ReactElement>` | Component placeholders keyed by the tag name used in the translation string. |
+| `replacements?` | `Record<string, string \| number>` | Optional `:placeholder` replacements passed to `__()`. |
+
+### Behaviour
+
+- **Translated text is preserved.** The text inside each `<tag>...</tag>` span is injected as the `children` of the registered element via `React.cloneElement`, so surrounding text and inline markup render as React nodes without `dangerouslySetInnerHTML`.
+- **Repeated placeholders.** The same tag used multiple times clones a fresh element for each occurrence.
+- **Nested placeholders.** `<tag>` spans can nest; inner spans are recursively rendered as components inside the outer element.
+- **`replacements` work alongside components.** Pass `:placeholder` replacements as the `replacements` prop; they are interpolated by `__()` before component parsing.
+- **Missing keys follow existing `__()` behaviour.** When a key cannot be resolved, `__()` returns the key unchanged, which `<Trans>` renders as plain text. Components are not applied.
+- **Missing components render text only.** When a `<tag>` span has no matching entry in `components`, its inner text is rendered without a wrapper element.
+- **No HTML injection.** Translation text is never inserted as HTML. Use React elements in `components` for any markup.
+
+### Examples
+
+**Link and emphasis:**
+
+```tsx
+<Trans
+  i18nKey="terms.accept"
+  components={{
+    terms: <a href="/terms" />,
+    strong: <strong />,
+  }}
+/>
+```
+
+**With `:placeholder` replacement:**
+
+```php
+'welcome.user' => 'Welcome <strong>user</strong>, :name.',
+```
+
+```tsx
+<Trans
+  i18nKey="welcome.user"
+  components={{ strong: <strong /> }}
+  replacements={{ name: 'Ada' }}
+/>
+// Renders: Welcome <strong>user</strong>, Ada.
+```
+
+**Repeated placeholder:**
+
+```php
+'repeat' => 'Say <emphasis>hello</emphasis> and <emphasis>hello</emphasis> again.',
+```
+
+```tsx
+<Trans i18nKey="repeat" components={{ emphasis: <em /> }}/>
+// Renders: Say <em>hello</em> and <em>hello</em> again.
+```
+
+**Nested placeholder:**
+
+```php
+'nested' => 'Visit <a><strong>the site</strong></a> now.',
+```
+
+```tsx
+<Trans
+  i18nKey="nested"
+  components={{ a: <a href="/site" />, strong: <strong /> }}
+/>
+// Renders: Visit <a href="/site"><strong>the site</strong></a> now.
+```
+
+**`asChild` wrappers (e.g. shadcn/ui `Button asChild`):**
+
+When a component forwards its props to a single element child (Radix `Slot`/`asChild`), the translated text is placed on that innermost element instead of the wrapper:
+
+```tsx
+<Trans
+  i18nKey="cta"
+  components={{
+    cta: <Button asChild><a href="/pricing" /></Button>,
+  }}
+/>
+// Renders: Click <a href="/pricing">here</a>
+```
+
+### Limitations
+
+- `<Trans>` is additive: it does not change `__()` or `choice()`, and it does not introduce a general message-formatting framework.
+- `components` is a plain `Record<string, ReactElement>`; there is no compile-time checking of tag names against the translation string.
+- Placeholders must use **paired tags**: every opening `<tag>` needs a matching closing `</tag>`. Unmatched opening tags and other angle-bracket markup are left as literal text.
+- **Arbitrary HTML attributes in translation markup are not applied.** Attributes written on a `<tag>` inside the translation string (for example `<a href="/terms">`) are ignored; only the attributes of the registered React element in `components` are used. To set attributes such as `href`, `className`, or event handlers, pass them on the component element instead:
+
+  ```tsx
+  // The href below inside the translation string has no effect:
+  'terms.accept' => 'I accept the <terms>terms and conditions</terms>.'
+
+  <Trans
+    i18nKey="terms.accept"
+    components={{ terms: <a href="/terms" /> }}  // href is applied here
+  />
+  ```
 
 ---
 
@@ -805,6 +946,22 @@ translator.__('greeting', { name: 'Ada' });
 translator.choice('messages.apples', 5);
 ```
 
+#### `Trans(props)`
+
+```tsx
+import { Trans } from '@tooinfinity/lingua-react';
+
+<Trans
+  i18nKey="terms.accept"
+  components={{
+    terms: <a href="/terms" />,
+    strong: <strong />,
+  }}
+/>
+```
+
+Renders a translation string as React nodes, replacing `<tag>...</tag>` spans with the registered elements. See [Rich translations with `<Trans>`](#rich-translations-with-trans) for the full API and examples.
+
 A framework-independent translator built on the same engine as `useTranslations()`. It accepts the active locale and the translations catalog and returns:
 
 | Return | Type | Description |
@@ -833,6 +990,7 @@ Unlike `useTranslations()`, it has no React dependency, no component lifecycle, 
 | `UseTranslationsOptions` | interface | Opt-in diagnostics: `warnOnMissing`, `onMissingTranslation` |
 | `CreateTranslatorOptions` | interface | Input to `createTranslator()`: `{ locale, translations }` |
 | `Translator` | interface | Return type of `createTranslator()` |
+| `TransProps` | interface | Props for `Trans`: `i18nKey`, `components`, optional `replacements` |
 
 ---
 
