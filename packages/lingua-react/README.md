@@ -435,7 +435,18 @@ When a component forwards its props to a single element child (Radix `Slot`/`asC
 
 - `<Trans>` is additive: it does not change `__()` or `choice()`, and it does not introduce a general message-formatting framework.
 - `components` is a plain `Record<string, ReactElement>`; there is no compile-time checking of tag names against the translation string.
-- Only `<tag>...</tag>` spans with a matching closing tag are recognised as placeholders; other angle-bracket markup is left as literal text.
+- Placeholders must use **paired tags**: every opening `<tag>` needs a matching closing `</tag>`. Unmatched opening tags and other angle-bracket markup are left as literal text.
+- **Arbitrary HTML attributes in translation markup are not applied.** Attributes written on a `<tag>` inside the translation string (for example `<a href="/terms">`) are ignored; only the attributes of the registered React element in `components` are used. To set attributes such as `href`, `className`, or event handlers, pass them on the component element instead:
+
+  ```tsx
+  // The href below inside the translation string has no effect:
+  'terms.accept' => 'I accept the <terms>terms and conditions</terms>.'
+
+  <Trans
+    i18nKey="terms.accept"
+    components={{ terms: <a href="/terms" /> }}  // href is applied here
+  />
+  ```
 
 ---
 
